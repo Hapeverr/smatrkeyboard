@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 1
-- **Last Active**: 2026-05-14
+- **Total Sessions**: 2
+- **Last Active**: 2026-05-28
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~38 | Active |
+| `journal-1.md` | ~72 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 2 | 2026-05-28 | SmartKB 固件工程骨架搭建 + CMake/ESP-IDF 学习 | `e3f20aa`, `8ff5995` | `master` |
 | 1 | 2026-05-14 | 智键AIoT智能键盘 - 方案整理与确定 | - | `master` |
 <!-- @@@/auto:session-history -->
 

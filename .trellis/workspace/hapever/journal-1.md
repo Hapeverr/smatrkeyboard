@@ -36,3 +36,37 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 2: SmartKB 固件工程骨架搭建 + CMake/ESP-IDF 学习
+
+**Date**: 2026-05-28
+**Task**: SmartKB 固件工程骨架搭建 + CMake/ESP-IDF 学习
+**Branch**: `master`
+
+### Summary
+
+完成 SmartKB ESP32-S3 固件工程骨架搭建（7 个 FreeRTOS task stub、components 组件化架构、config.h 集中参数管理），修复 GPIO_NUM_41/42/40 无效引脚和 config.h include 路径问题，配通 VS Code IntelliSense。向用户逐层解释 CMakeLists.txt 编译链路和 ESP-IDF include 文件查找机制。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e3f20aa` | (see git log) |
+| `8ff5995` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
