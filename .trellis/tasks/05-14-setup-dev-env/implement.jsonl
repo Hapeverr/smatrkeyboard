@@ -1,3 +1,0 @@
-{"file": ".trellis/tasks/05-14-setup-dev-env/prd.md", "reason": "核心需求文档：包含 7 个 FreeRTOS 任务规划、技术决策(ADR)、验收标准、config.h 参数清单"}
-{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨层思维指南：7 个 FreeRTOS 任务间的 Queue 通信本质是跨模块数据流，Layer boundary 思维适用于 task 间数据契约设计"}
-{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "代码复用指南：C 工程 skeleton 阶段涉及头文件声明、config 集中管理等，避免重复定义"}

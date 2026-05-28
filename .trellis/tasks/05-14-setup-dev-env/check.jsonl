@@ -1,2 +1,0 @@
-{"file": ".trellis/tasks/05-14-setup-dev-env/prd.md", "reason": "验收标准核对：检查 idf.py build 零错误、7 个 task stub 就位、config.h 完整、目录结构正确"}
-{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "交叉验证：确保 task 间 Queue 注册声明与实际 stub 一致，CMakeLists.txt 源文件覆盖完整"}
