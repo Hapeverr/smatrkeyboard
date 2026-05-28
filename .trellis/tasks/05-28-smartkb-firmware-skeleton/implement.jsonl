@@ -1,3 +1,0 @@
-{"file": ".trellis/tasks/05-28-smartkb-firmware-skeleton/prd.md", "reason": "核心需求文档：7 个 FreeRTOS 任务、config.h 参数清单、components 架构、验收标准"}
-{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨层思维：7 个 FreeRTOS 任务间 Queue 通信 = 跨模块数据契约，config.h 集中管理 = 单一事实来源"}
-{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "代码复用：ESP-IDF components 架构下 header 声明、config 集中管理，避免重复定义"}

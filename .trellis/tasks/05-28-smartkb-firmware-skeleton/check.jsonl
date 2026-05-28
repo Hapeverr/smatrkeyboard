@@ -1,2 +1,0 @@
-{"file": ".trellis/tasks/05-28-smartkb-firmware-skeleton/prd.md", "reason": "验收标准核对：idf.py build 零错误、7 个 task stub、config.h 完整、components 目录正确"}
-{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "交叉验证：Task 间 Queue 声明与 CMakeLists.txt 源文件覆盖一致"}
