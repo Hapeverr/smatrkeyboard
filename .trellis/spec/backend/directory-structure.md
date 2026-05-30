@@ -1,54 +1,128 @@
 # Directory Structure
 
-> How backend code is organized in this project.
+> SmartKB 固件工程的目录布局与命名规范（ESP-IDF + FreeRTOS）
 
 ---
 
 ## Overview
 
-<!--
-Document your project's backend directory structure here.
-
-Questions to answer:
-- How are modules/packages organized?
-- Where does business logic live?
-- Where are API endpoints defined?
-- How are utilities and helpers organized?
--->
-
-(To be filled by the team)
+本项目采用 **device/app 双层架构**：
+- **Device 层** (`components/`) — 纯硬件驱动，不感知 FreeRTOS
+- **App 层** (`main/app/`) — FreeRTOS 任务函数，调用 device 层接口
 
 ---
 
 ## Directory Layout
 
 ```
-<!-- Replace with your actual structure -->
-src/
-├── ...
-└── ...
+smartkb/
+├── CMakeLists.txt              # 顶层：EXTRA_COMPONENT_DIRS + project()
+├── sdkconfig                   # ESP-IDF Kconfig 输出（menuconfig 生成）
+├── components/                 # Device 层 — 每个外设一个 component
+│   └── <module>/
+│       ├── CMakeLists.txt
+│       ├── <module>_device.c   # 纯硬件初始化
+│       └── include/
+│           └── <module>_device.h
+├── main/
+│   ├── CMakeLists.txt
+│   ├── main.c                  # app_main() 入口
+│   ├── config.h                # 全局唯一硬件配置（引脚、I2C 地址等）
+│   └── app/                    # App 层 — FreeRTOS 任务
+│       ├── <module>_app.c
+│       └── <module>_app.h
+└── build/                      # idf.py build 输出
 ```
 
 ---
 
 ## Module Organization
 
-<!-- How should new features/modules be organized? -->
+### Device 层 (`components/<module>/`)
 
-(To be filled by the team)
+| 内容 | 说明 |
+|------|------|
+| `<module>_device.c` | 纯硬件初始化函数 `<module>_init()` |
+| `include/<module>_device.h` | 头文件，声明 `_init()` 及未来硬件读写 API |
+| `CMakeLists.txt` | `idf_component_register()` |
+
+**规则**：
+- 每个外设一个 component（keyboard, display, pose, hid, buzzer, wifi, stats）
+- Device 层**禁止**包含 FreeRTOS 任务函数
+- Device 层**禁止**创建私有 Kconfig —— 全局配置统一在 `main/config.h`
+
+### App 层 (`main/app/`)
+
+| 内容 | 说明 |
+|------|------|
+| `<module>_app.c` | FreeRTOS 任务函数 `task_<module>()` |
+| `<module>_app.h` | 头文件，声明 `task_<module>()` |
+
+**规则**：
+- App 层负责任务循环、Queue 通信、业务编排
+- App 层**禁止**直接操作硬件寄存器 —— 通过 device 层接口
+
+### 全局配置 (`main/config.h`)
+
+所有硬件参数（引脚号、矩阵尺寸、I2C 地址、任务栈大小、优先级）集中在此文件。
+硬件团队确定引脚后，**只需改这一个文件**。
 
 ---
 
 ## Naming Conventions
 
-<!-- File and folder naming rules -->
+| 对象 | 命名规则 | 示例 |
+|------|----------|------|
+| Device 源文件 | `<module>_device.c` | `keyboard_device.c` |
+| Device 头文件 | `include/<module>_device.h` | `include/keyboard_device.h` |
+| App 源文件 | `<module>_app.c` | `keyboard_app.c` |
+| App 头文件 | `<module>_app.h` | `keyboard_app.h` |
+| 全局配置 | `config.h` | — |
+| 初始化函数 | `<module>_init()` | `keyboard_init()` |
+| 任务函数 | `task_<module>()` | `task_keyboard()` |
+| Include guard | `SMARTKB_<MODULE>_<LAYER>_H` | `SMARTKB_KEYBOARD_DEVICE_H` |
 
-(To be filled by the team)
+---
+
+## CMakeLists.txt 模板
+
+### Component CMakeLists（device 层）
+
+```cmake
+idf_component_register(
+    SRCS        "<module>_device.c"
+    INCLUDE_DIRS "include"
+    REQUIRES    driver       # 按需添加 esp_wifi / nvs_flash 等
+)
+# 让 component 能找到 main/config.h
+target_include_directories(${COMPONENT_LIB} PRIVATE ${CMAKE_SOURCE_DIR}/main)
+```
+
+### main CMakeLists
+
+```cmake
+idf_component_register(
+    SRCS        "main.c"
+                "app/<module>_app.c"   # 每个 app 模块一行
+                ...
+    INCLUDE_DIRS "."
+                "app"                  # 让 main.c 找到 app 头文件
+    REQUIRES    <module>               # 每个依赖的 component
+                nvs_flash
+                esp_netif
+                esp_event
+)
+```
 
 ---
 
 ## Examples
 
-<!-- Link to well-organized modules as examples -->
-
-(To be filled by the team)
+参考项目内已完成的 7 个模块：
+- `components/keyboard/` + `main/app/keyboard_app.c` — 键盘矩阵扫描
+- `components/display/` + `main/app/display_app.c` — SSD1306 OLED
+- `components/pose/` + `main/app/pose_app.c` — MPU6050 姿态
+- `components/hid/` + `main/app/hid_app.c` — USB HID
+- `components/buzzer/` + `main/app/buzzer_app.c` — 蜂鸣器 PWM
+- `components/wifi/` + `main/app/wifi_app.c` — WiFi + MQTT
+- `components/stats/` + `main/app/stats_app.c` — WPM 统计
