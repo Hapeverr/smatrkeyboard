@@ -1,6 +1,6 @@
 idf_component_register(
-    SRCS        "pose.c"
-    INCLUDE_DIRS "."
+    SRCS        "pose_device.c"
+    INCLUDE_DIRS "include"
     REQUIRES
         driver
 )

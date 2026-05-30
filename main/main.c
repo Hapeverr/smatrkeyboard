@@ -7,13 +7,22 @@
 #include "esp_event.h"
 
 #include "config.h"
-#include "keyboard.h"
-#include "display.h"
-#include "pose.h"
-#include "hid.h"
-#include "buzzer.h"
-#include "wifi.h"
-#include "stats.h"
+
+#include "keyboard_device.h"
+#include "display_device.h"
+#include "pose_device.h"
+#include "hid_device.h"
+#include "buzzer_device.h"
+#include "wifi_device.h"
+#include "stats_device.h"
+
+#include "keyboard_app.h"
+#include "display_app.h"
+#include "pose_app.h"
+#include "hid_app.h"
+#include "buzzer_app.h"
+#include "wifi_app.h"
+#include "stats_app.h"
 
 static const char *TAG = "smartkb";
 

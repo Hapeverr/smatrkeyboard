@@ -15,7 +15,11 @@
             ],
             "defines": [
                 "ESP_PLATFORM",
-                "IDF_VER=\"v5.5.4\""
+                "IDF_VER=\"v5.5.4\"",
+                "CONFIG_LOG_MAXIMUM_LEVEL=3",
+                "CONFIG_LOG_DEFAULT_LEVEL=3",
+                "CONFIG_IDF_TARGET_ESP32=1",
+                "CONFIG_FREERTOS_NUMBER_OF_CORES=2"
             ],
             "configurationProvider": "ms-vscode.cpptools"
         }

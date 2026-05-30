@@ -1,4 +1,4 @@
-#include "keyboard.h"
+#include "keyboard_device.h"
 #include "esp_log.h"
 #include "esp_err.h"
 #include "driver/gpio.h"
@@ -7,7 +7,6 @@ static const char *TAG = "keyboard";
 
 void keyboard_init(void)
 {
-    /* ---- Configure row pins as outputs, initial low ----------------- */
     gpio_num_t rows[ROW_NUM] = ROW_PINS;
     gpio_config_t row_conf = {
         .pin_bit_mask = 0,
@@ -21,7 +20,6 @@ void keyboard_init(void)
     }
     ESP_ERROR_CHECK(gpio_config(&row_conf));
 
-    /* ---- Configure column pins as inputs with pull-ups -------------- */
     gpio_num_t cols[COL_NUM] = COL_PINS;
     gpio_config_t col_conf = {
         .pin_bit_mask = 0,
@@ -36,13 +34,4 @@ void keyboard_init(void)
     ESP_ERROR_CHECK(gpio_config(&col_conf));
 
     ESP_LOGI(TAG, "initialized (matrix: %dx%d)", ROW_NUM, COL_NUM);
-}
-
-void task_keyboard(void *pvParameters)
-{
-    ESP_LOGI(TAG, "task running");
-    while (1) {
-        /* TODO: scan matrix, debounce, post keyboard_event_t to queues */
-        vTaskDelay(pdMS_TO_TICKS(50));
-    }
 }

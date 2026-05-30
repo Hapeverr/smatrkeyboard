@@ -1,6 +1,6 @@
 idf_component_register(
-    SRCS        "buzzer.c"
-    INCLUDE_DIRS "."
+    SRCS        "buzzer_device.c"
+    INCLUDE_DIRS "include"
     REQUIRES
         driver
 )

@@ -1,6 +1,6 @@
 idf_component_register(
-    SRCS        "wifi.c"
-    INCLUDE_DIRS "."
+    SRCS        "wifi_device.c"
+    INCLUDE_DIRS "include"
     REQUIRES
         esp_wifi
         esp_event
