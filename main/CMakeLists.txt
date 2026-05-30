@@ -1,6 +1,14 @@
 idf_component_register(
     SRCS        "main.c"
+                "app/keyboard_app.c"
+                "app/display_app.c"
+                "app/pose_app.c"
+                "app/hid_app.c"
+                "app/buzzer_app.c"
+                "app/wifi_app.c"
+                "app/stats_app.c"
     INCLUDE_DIRS "."
+                "app"
     REQUIRES
         keyboard
         display
