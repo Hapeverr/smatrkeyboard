@@ -1,5 +1,6 @@
 idf_component_register(
     SRCS        "main.c"
+                "task_table.c"
                 "app/keyboard_app.c"
                 "app/display_app.c"
                 "app/pose_app.c"
@@ -10,6 +11,7 @@ idf_component_register(
     INCLUDE_DIRS "."
                 "app"
     REQUIRES
+        scheduler
         keyboard
         display
         pose
