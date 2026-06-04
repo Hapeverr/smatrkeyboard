@@ -1,5 +1,0 @@
-{"file": ".trellis/spec/backend/index.md", "reason": "后端开发规范总索引：质量检查入口"}
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "验证 scheduler component 目录结构、task_table.c 位置、CMakeLists 完整性是否符合规范"}
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "CR checklist：分层是否遵循、include guard 格式、有无硬编码、idf.py build 零错误"}
-{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "验证 scheduler→task_table→main.c 的跨层数据流契约是否正确实现"}
-{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "确认 config.h 中的旧宏已清理、无残留重复定义"}

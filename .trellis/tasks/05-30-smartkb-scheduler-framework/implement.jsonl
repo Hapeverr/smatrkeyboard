@@ -1,5 +1,0 @@
-{"file": ".trellis/spec/backend/index.md", "reason": "后端开发规范总索引：列出所有可用 guideline，实施前必读"}
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Device/app 双层架构目录布局、命名规范、CMakeLists 模板——新建 scheduler component 和 task_table.c 必须对齐"}
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "必循模式（device/app 拆分、include guard 格式、CMakeLists 模板）、禁止模式（单文件混放 init/task、硬编码、私有 Kconfig）"}
-{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "调度器跨越 scheduler 组件层和 main/app 任务层，需检查数据流边界（task_context_t 跨层传递）"}
-{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "config.h 中现有栈大小/优先级宏需要迁移到 task_table.c，避免重复定义"}
