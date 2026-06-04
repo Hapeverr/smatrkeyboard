@@ -96,16 +96,152 @@ INCLUDE_DIRS "." "app"
 
 ### 必循：添加新模块的步骤
 
-1. 创建 `components/<name>/<name>_device.c` + `include/<name>_device.h`
-2. 创建 `main/app/<name>_app.c` + `<name>_app.h`
+1. 创建 `components/<name>/<name>_device.c` + `include/<name>_device.h`（硬件初始化 `_init()`）
+2. 创建 `main/app/<name>_app.c` + `<name>_app.h`（FreeRTOS 任务函数 `task_<name>()`）
 3. 编写 component `CMakeLists.txt`（参考模板）
 4. 在 `main/CMakeLists.txt` 的 `SRCS` 中添加 `app/<name>_app.c`
 5. 在 `main/CMakeLists.txt` 的 `REQUIRES` 中添加组件名
-6. 在 `main/main.c` 中 include device + app 头文件，调用 `_init()` + `xTaskCreate()`
+6. 在 `main/task_table.c` 中：
+   - `taskTable[]` 加一行（`.pcName` / `.pfnTask` / `.pfnInit` / `.ulPeriodMs` / `.ulStackSize` / `.ucPriority`）
+   - 如需跨模块通信：`queueTable[]` 加一行（`.ulItemSize` / `.ulMaxItems` / `.iTaskA` / `.iTaskB`）
+   - 如果是新队列：在 `config.h` 的 `stSchedCtxTdf` 添加 `QueueHandle_t` 字段 + `emSchedQueueIdTdf` 添加枚举值
 7. 在 `main/config.h` 中添加模块相关配置宏
 8. 运行 `idf.py build` 验证零错误
 
+> **注意**：步骤 6 是调度器引入后的新方式。`main.c` 不再手动调用 `_init()` 或 `xTaskCreate()` — 调度器自动读取配置表完成。
+
 ---
+
+## Scheduler Framework
+
+### 必循：通过配置表注册任务和队列
+
+SmartKB 使用声明式配置表驱动 FreeRTOS 任务调度。**`main.c` 不直接调用 `xTaskCreate` 或 `xQueueCreate`** — 全部由 `components/scheduler/` 读取 `task_table.c` 自动完成。
+
+### API Contract
+
+```c
+// scheduler.h — 公开 API
+void vSchedInit(stSchedTaskCfgTdf *pstTasks, uint8_t ucTaskCount,
+                stSchedQueueCfgTdf *pstQueues, uint8_t ucQueueCount);
+void vSchedStart(void);
+stSchedCtxTdf *pstSchedGetCtx(void);
+```
+
+| 函数 | 调用时机 | 职责 |
+|------|----------|------|
+| `vSchedInit` | `app_main` 中，框架初始化之后 | Phase 1: 创建所有 Queue → Phase 2: 按表序调用所有 `_init()` |
+| `vSchedStart` | `vSchedInit` 之后 | 遍历 `taskTable[]`，逐一 `xTaskCreate` |
+| `pstSchedGetCtx` | 非 task 代码需要访问队列时 | 返回 `&s_stCtx`（因 `static` 修饰，外部不可直接访问） |
+
+### 配置表格式
+
+**taskTable[]** — 任务定义：
+
+```c
+stSchedTaskCfgTdf taskTable[] = {
+    {
+        .pcName      = "keyboard",       // FreeRTOS 任务名（调试用）
+        .pfnTask     = task_keyboard,    // 任务函数指针
+        .pfnInit     = keyboard_init,    // 硬件初始化（无需则 NULL）
+        .ulPeriodMs  = 50,               // 任务周期（ms，预留，调度器未用）
+        .ulStackSize = 4096,             // FreeRTOS 栈大小（字节）
+        .ucPriority  = 5,                // FreeRTOS 优先级（越大越高）
+    },
+    // ...
+};
+```
+
+**queueTable[]** — 队列定义：
+
+```c
+stSchedQueueCfgTdf queueTable[] = {
+    [SchedQueueKbdStats] = {             // 用枚举值显式指定索引
+        .ulItemSize = sizeof(keyboard_event_t),
+        .ulMaxItems = 32,
+        .iTaskA     = TASK_IDX_KEYBOARD, // 生产者索引（当前仅文档用途）
+        .iTaskB     = TASK_IDX_STATS,    // 消费者索引（当前仅文档用途）
+    },
+    // ...
+};
+```
+
+> **注意**：`queueTable[]` 用 C99 指定初始化器 `[SchedQueueXxx] =` 强制索引对齐，因为 `scheduler.c` 中 `queueSlots[]` 映射表靠同一索引把队列句柄写入 `stSchedCtxTdf` 的正确字段。**顺序不能错。**
+
+### 新增队列的完整步骤
+
+当新模块需要跨 task 通信时，需要改 **3 处**：
+
+1. `config.h` — `stSchedCtxTdf` 加 `QueueHandle_t qhXxx;` 字段 + `emSchedQueueIdTdf` 加枚举值
+2. `scheduler.c` — `queueSlots[]` 加一行 `[SchedQueueXxx] = &s_stCtx.qhXxx`
+3. `task_table.c` — `queueTable[]` 加一行 `[SchedQueueXxx] = { ... }`
+
+> `QUEUE_COUNT = sizeof(queueTable) / sizeof(...)` 自动计算，不用手动改数字。
+
+### 任务函数签名约定
+
+```c
+void task_keyboard(void *pvParameters) {
+    stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;  // 还原类型
+    // ctx->qhKeyboardStats  — 收发队列消息
+    // ctx->qhKeyboardHid
+    while (1) {
+        // ... 业务逻辑 ...
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+}
+```
+
+**关键**：所有 task 收到的 `pvParameters` 都是同一个 `&s_stCtx`（见下文），各 task 按需取用自己的队列句柄。
+
+### 模式：`(void *)&s_stCtx` 打包传参
+
+FreeRTOS 的 `xTaskCreate` 只允许传一个 `void *` 参数，但 task 需要多个队列句柄。标准做法：
+
+**封装**：把所有队列句柄塞进一个结构体 → 取地址 → 强转 `(void *)` 传入
+**还原**：task 函数内 `(stSchedCtxTdf *)pvParameters` 强转回来 → `ctx->qhXxx` 取值
+
+```c
+// 传：vSchedStart 内部
+xTaskCreate(..., (void *)&s_stCtx, ...);
+
+// 接：task 函数内
+stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
+```
+
+`(void *)` / `(stSchedCtxTdf *)` 不产生机器码，只是告诉编译器"这个地址上是什么类型"。
+
+### 数据流全景
+
+```
+main.c                    scheduler.c               task_table.c
+───────                   ────────────              ─────────────
+scheduler_init()  ──→   保存配置指针
+                         xQueueCreate ×5  ──→      读 queueTable[].ulItemSize/ulMaxItems
+                         *queueSlots[i] = qh  ──→  填 s_stCtx 各字段
+                         调所有 pfnInit()   ──→      读 taskTable[].pfnInit
+
+scheduler_start() ──→    xTaskCreate ×7    ──→      读 taskTable[] 全部字段
+                         (void *)&s_stCtx  ──→      task 函数收到 ctx
+```
+
+### Common Mistakes
+
+#### 新增队列但忘了加 queueSlots 映射
+
+**症状**：编译通过，运行时空队列句柄（NULL pointer dereference）。
+
+**原因**：`config.h` 和 `task_table.c` 都加了，但 `scheduler.c` 的 `queueSlots[]` 没加。`xQueueCreate` 创建的句柄无处写入。
+
+**预防**：加队列时搜索 `queueSlots` 确认映射表项数 = 队列数。
+
+#### 忘记更新 stSchedCtxTdf
+
+**症状**：编译报错 `'stSchedCtxTdf' has no member named 'qhXxx'`。
+
+**原因**：`queueSlots[]` 引用了 `&s_stCtx.qhXxx`，但结构体定义在 `config.h` 中还没加这个字段。
+
+**预防**：改 `config.h` → 改 `scheduler.c` → 改 `task_table.c`，按这个顺序。
 
 ## Testing Requirements
 
@@ -124,4 +260,6 @@ INCLUDE_DIRS "." "app"
 - [ ] 是否存在硬编码引脚/地址？
 - [ ] CMakeLists.txt 是否包含 `target_include_directories`？
 - [ ] main/CMakeLists 的 SRCS 和 REQUIRES 是否已更新？
+- [ ] 新模块是否通过 `taskTable[]` / `queueTable[]` 注册（而非直接改 `main.c`）？
+- [ ] 新队列是否在 `stSchedCtxTdf` 和 `emSchedQueueIdTdf` 中同步添加？
 - [ ] `idf.py build` 是否零错误通过？
