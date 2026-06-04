@@ -103,3 +103,36 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 4: 学习 scheduler.c — vSchedInit 逐行讲解
+
+**Date**: 2026-06-01
+**Task**: smartkb-scheduler-framework（学习模式）
+**Branch**: `master`
+
+### Summary
+
+进入教学模式，逐行学习了 `components/scheduler/scheduler.c` 的 `vSchedInit()` 函数。重点讲解了 QueueHandle_t 映射表（queueSlots 数组 + C99 指定初始化器）、`*queueSlots[i] = qh` 的解引用赋值原理、函数指针 pfnInit 的调用机制。用户对 `vSchedInit` 半懂，`vSchedStart` 尚未开始学习。
+
+### Main Changes
+
+（无代码变更 — 纯学习）
+
+### Git Commits
+
+（无提交）
+
+### Testing
+
+（无）
+
+### Status
+
+[→] **进行中** — 学习模式，当前进度：vSchedInit 学完，vSchedStart 未开始
+
+### Next Steps
+
+- 复习 vSchedInit 中 queueSlots 映射表（`*queueSlots[i] = qh`）
+- 继续学习 `vSchedStart()` 函数
+- 讲解 FreeRTOS xTaskCreate 各参数含义
