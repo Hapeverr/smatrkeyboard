@@ -19,6 +19,11 @@ smartkb/
 ├── CMakeLists.txt              # 顶层：EXTRA_COMPONENT_DIRS + project()
 ├── sdkconfig                   # ESP-IDF Kconfig 输出（menuconfig 生成）
 ├── components/                 # Device 层 — 每个外设一个 component
+│   ├── scheduler/              #   基础设施：声明式任务调度器（非外设）
+│   │   ├── CMakeLists.txt
+│   │   ├── scheduler.c
+│   │   └── include/
+│   │       └── scheduler.h
 │   └── <module>/
 │       ├── CMakeLists.txt
 │       ├── <module>_device.c   # 纯硬件初始化
@@ -26,8 +31,10 @@ smartkb/
 │           └── <module>_device.h
 ├── main/
 │   ├── CMakeLists.txt
-│   ├── main.c                  # app_main() 入口
-│   ├── config.h                # 全局唯一硬件配置（引脚、I2C 地址等）
+│   ├── main.c                  # app_main() 入口（~30行，仅框架初始化）
+│   ├── config.h                # 全局唯一硬件配置 + stSchedCtxTdf + emSchedQueueIdTdf
+│   ├── task_table.c            # 任务/队列声明式配置表（taskTable[] + queueTable[]）
+│   ├── task_table.h            # 配置表 extern 声明
 │   └── app/                    # App 层 — FreeRTOS 任务
 │       ├── <module>_app.c
 │       └── <module>_app.h
@@ -37,6 +44,15 @@ smartkb/
 ---
 
 ## Module Organization
+
+### 基础设施组件 (`components/scheduler/`)
+
+| 内容 | 说明 |
+|------|------|
+| `scheduler.c` | 声明式调度器实现（`vSchedInit` / `vSchedStart` / `pstSchedGetCtx`） |
+| `include/scheduler.h` | 公开 API + `stSchedTaskCfgTdf` / `stSchedQueueCfgTdf` 类型定义 |
+
+**注意**：`scheduler` 不是外设驱动，不遵循 `_device` / `_app` 命名。它属于基础设施组件，被 `main.c` 直接调用。
 
 ### Device 层 (`components/<module>/`)
 
