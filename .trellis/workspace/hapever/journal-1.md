@@ -136,3 +136,36 @@
 - 复习 vSchedInit 中 queueSlots 映射表（`*queueSlots[i] = qh`）
 - 继续学习 `vSchedStart()` 函数
 - 讲解 FreeRTOS xTaskCreate 各参数含义
+
+
+## Session 5: 学习 scheduler 框架 — 逐段讲解 vSchedStart/xTaskCreate/task_table + 任务归档
+
+**Date**: 2026-06-04
+**Task**: 学习 scheduler 框架 — 逐段讲解 vSchedStart/xTaskCreate/task_table + 任务归档
+**Branch**: `master`
+
+### Summary
+
+教学模式逐段学习：vSchedStart 骨架、xTaskCreate 6个参数（函数/名称/栈/篮子/优先级/句柄）、(void *)&s_stCtx 打包传参与强转还原、task_table.c/h 配置表全览（TASK_IDX枚举/taskTable/queueTable）、FreeRTOS xTaskCreate vs STM32 while(1)对比。用户确认全部理解后归档任务。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `010d10c` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

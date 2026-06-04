@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 4
-- **Last Active**: 2026-06-01
+- **Total Sessions**: 5
+- **Last Active**: 2026-06-04
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~105 | Active |
+| `journal-1.md` | ~171 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 5 | 2026-06-04 | 学习 scheduler 框架 — 逐段讲解 vSchedStart/xTaskCreate/task_table + 任务归档 | `010d10c` | `master` |
 | 4 | 2026-06-01 | 学习 scheduler.c — vSchedInit 逐行讲解 | - | `master` |
 | 3 | 2026-05-30 | SmartKB 项目结构重构 — device/app 双层分层命名 | `801a807` | `master` |
 | 2 | 2026-05-28 | SmartKB 固件工程骨架搭建 + CMake/ESP-IDF 学习 | `e3f20aa`, `8ff5995` | `master` |
