@@ -82,40 +82,6 @@ extern "C" {
 #define BUZZER_LEDC_RES    LEDC_TIMER_8_BIT
 
 /* ------------------------------------------------------------------------
- * FreeRTOS Task Stack Sizes (bytes)
- * ------------------------------------------------------------------------ */
-
-#define KEYBOARD_STACK_SIZE   4096
-#define DISPLAY_STACK_SIZE    4096
-#define POSE_STACK_SIZE       4096
-#define HID_STACK_SIZE        4096
-#define BUZZER_STACK_SIZE     2048
-#define WIFI_STACK_SIZE       8192
-#define STATS_STACK_SIZE      4096
-
-/* ------------------------------------------------------------------------
- * FreeRTOS Task Priorities (higher number = higher priority)
- * ------------------------------------------------------------------------ */
-
-#define KEYBOARD_PRIORITY  5
-#define HID_PRIORITY       5
-#define DISPLAY_PRIORITY   3
-#define POSE_PRIORITY      3
-#define STATS_PRIORITY     3
-#define BUZZER_PRIORITY    2
-#define WIFI_PRIORITY      2
-
-/* ------------------------------------------------------------------------
- * Queue Sizes (number of items)
- * ------------------------------------------------------------------------ */
-
-#define KEYBOARD_STATS_QUEUE_SIZE    32
-#define KEYBOARD_HID_QUEUE_SIZE      32
-#define KEYBOARD_DISPLAY_QUEUE_SIZE  16
-#define POSE_DISPLAY_QUEUE_SIZE      16
-#define WIFI_DISPLAY_QUEUE_SIZE      8
-
-/* ------------------------------------------------------------------------
  * WiFi Station Configuration (placeholders)
  * ------------------------------------------------------------------------ */
 
@@ -151,14 +117,38 @@ typedef struct {
     char text[64];
 } display_msg_t;
 
-/** Bundle of all inter-task queues, passed to every task. */
+/* ========================================================================
+ * Queue Context & ID — SmartKB project-specific
+ * ======================================================================== */
+
+/**
+ * @brief 任务间共享的队列句柄集合（"篮子"）
+ *
+ * 所有队列句柄（qh = queue handle）集中存放。
+ * 创建 FreeRTOS task 时作为唯一参数传入。
+ */
 typedef struct {
-    QueueHandle_t q_keyboard_stats;
-    QueueHandle_t q_keyboard_hid;
-    QueueHandle_t q_keyboard_display;
-    QueueHandle_t q_pose_display;
-    QueueHandle_t q_wifi_display;
-} task_context_t;
+    QueueHandle_t qhKeyboardStats;      /**< 键盘 → WPM 统计队列        */
+    QueueHandle_t qhKeyboardHid;        /**< 键盘 → USB HID 报告队列    */
+    QueueHandle_t qhKeyboardDisplay;    /**< 键盘 → OLED 显示队列       */
+    QueueHandle_t qhPoseDisplay;        /**< 姿态传感器 → OLED 显示队列  */
+    QueueHandle_t qhWifiDisplay;        /**< WiFi 状态 → OLED 显示队列   */
+} stSchedCtxTdf;
+
+/**
+ * @brief 队列索引枚举
+ *
+ * 给 queueTable[] 的每一行分配语义化编号，
+ * scheduler.c 中用此编号把队列句柄填到 stSchedCtxTdf 的正确字段。
+ */
+typedef enum {
+    SchedQueueKbdStats = 0,         /**< 键盘 → 统计            */
+    SchedQueueKbdHid,               /**< 键盘 → USB HID         */
+    SchedQueueKbdDisplay,           /**< 键盘 → 屏幕            */
+    SchedQueuePoseDisplay,          /**< 姿态   → 屏幕            */
+    SchedQueueWifiDisplay,          /**< WiFi   → 屏幕            */
+    SchedQueueMax                   /**< 队列总数，用于边界检查    */
+} emSchedQueueIdTdf;
 
 #ifdef __cplusplus
 }
