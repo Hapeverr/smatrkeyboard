@@ -169,3 +169,36 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 6: 键盘按键驱动搭建 — 6×16 矩阵扫描 device 层
+
+**Date**: 2026-06-05
+**Task**: 键盘按键驱动搭建 — 6×16 矩阵扫描 device 层
+**Branch**: `master`
+
+### Summary
+
+完成键盘按键驱动 device 层：矩阵参数从 8×9 改为 6×16，实现 keyboard_init/keyboard_scan/keyboard_get_events API，逐行扫描 + STM32 同款 XOR 三连检测 key_down/key_up，5ms 间隔自带消抖，修 scheduler CMakeLists esp_log→log。用户表示先自行学习代码。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `611267a` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

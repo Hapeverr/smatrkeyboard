@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 5
-- **Last Active**: 2026-06-04
+- **Total Sessions**: 6
+- **Last Active**: 2026-06-05
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~171 | Active |
+| `journal-1.md` | ~204 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 6 | 2026-06-05 | 键盘按键驱动搭建 — 6×16 矩阵扫描 device 层 | `611267a` | `master` |
 | 5 | 2026-06-04 | 学习 scheduler 框架 — 逐段讲解 vSchedStart/xTaskCreate/task_table + 任务归档 | `010d10c` | `master` |
 | 4 | 2026-06-01 | 学习 scheduler.c — vSchedInit 逐行讲解 | - | `master` |
 | 3 | 2026-05-30 | SmartKB 项目结构重构 — device/app 双层分层命名 | `801a807` | `master` |
