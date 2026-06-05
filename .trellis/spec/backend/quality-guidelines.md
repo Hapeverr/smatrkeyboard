@@ -62,7 +62,7 @@ components/keyboard/keyboard_device.h
 
 | 层 | 文件 | 职责 |
 |----|------|------|
-| Device | `components/<name>/<name>_device.c` | `_init()` 纯硬件初始化 |
+| Device | `components/<name>/<name>_device.c` | `_init()` + GPIO 读写/扫描（硬件操作，不感知 FreeRTOS） |
 | App | `main/app/<name>_app.c` | `task_<name>()` FreeRTOS 任务 |
 
 ### 必循：CMakeLists.txt 模板
@@ -227,6 +227,21 @@ scheduler_start() ──→    xTaskCreate ×7    ──→      读 taskTable[]
 
 ### Common Mistakes
 
+#### CMake REQUIRES 组件名 ≠ 头文件名
+
+**症状**：`Failed to resolve component 'esp_log' required by component 'xxx': unknown name`
+
+**原因**：CMake 里的组件名和 `#include` 的头文件名不一样！
+
+| 头文件 | CMake REQUIRES 组件名 |
+|--------|----------------------|
+| `#include "esp_log.h"` | `log` |
+| `#include "freertos/FreeRTOS.h"` | `freertos` |
+| `#include "driver/gpio.h"` | `driver` |
+| `#include "esp_err.h"` | `esp_common` |
+
+**预防**：写 `REQUIRES` 时对着现有 component 的 CMakeLists.txt 抄，别自己猜。
+
 #### 新增队列但忘了加 queueSlots 映射
 
 **症状**：编译通过，运行时空队列句柄（NULL pointer dereference）。
@@ -243,7 +258,48 @@ scheduler_start() ──→    xTaskCreate ×7    ──→      读 taskTable[]
 
 **预防**：改 `config.h` → 改 `scheduler.c` → 改 `task_table.c`，按这个顺序。
 
-## Testing Requirements
+## Input Driver Pattern
+
+### 必循：矩阵扫描驱动放在 device 层
+
+键盘矩阵扫描（逐行拉低 → 读列）是 **GPIO 硬件操作**，不是业务逻辑。必须放在 `components/<name>/<name>_device.c`。
+
+```c
+// 标准 API 三元组：
+void keyboard_init(void);                                   // GPIO 初始化
+void keyboard_scan(void);                                   // 一次全矩阵扫描
+uint8_t keyboard_get_events(keyboard_event_t *events, ...); // 取检测结果
+```
+
+app 层 task 只需 5ms 循环调用上述 API，然后 `xQueueSend` 发事件。
+
+### 必循：XOR 位运算检测按键变化（间隔消抖）
+
+**消抖策略**：扫描间隔（5ms）超过机械抖动时间（~2ms），**不需要**逐键计数器。下次扫描时电平已稳定。
+
+**检测算法**（STM32 同款）：
+```c
+// key_val[r] = 当前行 16 列 bitmap（bit=1 表示按下）
+uint16_t changed  = key_val[r] ^ key_old[r];     // 哪些位变了
+uint16_t pressed  = key_val[r] & changed;        // 0→1 = 按下
+uint16_t released = (~key_val[r]) & changed;     // 1→0 = 释放
+key_old[r] = key_val[r];
+```
+
+| 概念 | 含义 |
+|------|------|
+| `key_val` | 本次扫描结果（16-bit bitmap，每列一位） |
+| `key_old` | 上次扫描快照 |
+| `pressed` | 本次新按下的键（之前为 0，现在为 1） |
+| `released` | 本次新释放的键（之前为 1，现在为 0） |
+
+### 必循：设备特定类型定义在 device 头文件
+
+`keyboard_event_t`、`pose_data_t` 等模块专属类型定义在该模块的 device 头文件（如 `keyboard_device.h`），**不放 `config.h`**。
+
+`config.h` 只放**跨模块共享**的类型（如队列数据结构 `stSchedCtxTdf`）和硬件宏。
+
+---
 
 - 每次重构或新增模块后：`idf.py build` 必须零错误零警告
 - 引脚/地址变更后：只需改 `main/config.h`，build 通过即验证
@@ -262,4 +318,7 @@ scheduler_start() ──→    xTaskCreate ×7    ──→      读 taskTable[]
 - [ ] main/CMakeLists 的 SRCS 和 REQUIRES 是否已更新？
 - [ ] 新模块是否通过 `taskTable[]` / `queueTable[]` 注册（而非直接改 `main.c`）？
 - [ ] 新队列是否在 `stSchedCtxTdf` 和 `emSchedQueueIdTdf` 中同步添加？
+- [ ] CMake REQUIRES 组件名是否正确（`log` 而非 `esp_log`）？
+- [ ] 设备特定类型（如 `keyboard_event_t`）是否定义在 device 头文件而非 `config.h`？
+- [ ] 输入驱动是否使用 XOR 检测 + 间隔消抖（不逐键计数）？
 - [ ] `idf.py build` 是否零错误通过？

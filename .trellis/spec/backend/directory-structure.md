@@ -58,13 +58,15 @@ smartkb/
 
 | 内容 | 说明 |
 |------|------|
-| `<module>_device.c` | 纯硬件初始化函数 `<module>_init()` |
-| `include/<module>_device.h` | 头文件，声明 `_init()` 及未来硬件读写 API |
+| `<module>_device.c` | 硬件初始化 `_init()` + GPIO 读写/扫描等硬件操作 |
+| `include/<module>_device.h` | 头文件，声明 `_init()`、硬件读写 API、模块专属数据类型 |
 | `CMakeLists.txt` | `idf_component_register()` |
 
 **规则**：
 - 每个外设一个 component（keyboard, display, pose, hid, buzzer, wifi, stats）
-- Device 层**禁止**包含 FreeRTOS 任务函数
+- Device 层**禁止**包含 FreeRTOS 任务函数（`xTaskCreate`、`vTaskDelay`、`xQueueSend` 等）
+- Device 层**可以**包含 GPIO 读写、矩阵扫描、总线读写等纯硬件操作
+- 模块专属数据类型（如 `keyboard_event_t`）定义在 device 头文件，不放 `config.h`
 - Device 层**禁止**创建私有 Kconfig —— 全局配置统一在 `main/config.h`
 
 ### App 层 (`main/app/`)
