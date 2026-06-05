@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 6
+- **Total Sessions**: 7
 - **Last Active**: 2026-06-05
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~204 | Active |
+| `journal-1.md` | ~237 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 7 | 2026-06-05 | 学习键盘驱动代码 — 逐段讲解 keyboard_device | `40568af` | `master` |
 | 6 | 2026-06-05 | 键盘按键驱动搭建 — 6×16 矩阵扫描 device 层 | `611267a` | `master` |
 | 5 | 2026-06-04 | 学习 scheduler 框架 — 逐段讲解 vSchedStart/xTaskCreate/task_table + 任务归档 | `010d10c` | `master` |
 | 4 | 2026-06-01 | 学习 scheduler.c — vSchedInit 逐行讲解 | - | `master` |
