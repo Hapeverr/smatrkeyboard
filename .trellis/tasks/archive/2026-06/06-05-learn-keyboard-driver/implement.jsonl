@@ -1,0 +1,3 @@
+{"file": ".trellis/tasks/06-05-learn-keyboard-driver/prd.md", "reason": "学习任务 PRD，定义学习范围和顺序"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "device/app 分层规范，理解 keyboard_device 所在层级的设计约定"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "代码质量标准，讲解时对照检查代码遵循了哪些规范"}
