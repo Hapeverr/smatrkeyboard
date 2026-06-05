@@ -106,11 +106,7 @@ extern "C" {
  * ======================================================================== */
 
 /** A single key-press/release event from the keyboard scanner. */
-typedef struct {
-    uint8_t row;
-    uint8_t col;
-    bool    pressed;
-} keyboard_event_t;
+
 
 /** IMU orientation data from MPU6050. */
 typedef struct {

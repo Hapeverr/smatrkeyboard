@@ -17,6 +17,14 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+/**
+ * @brief 按键事件结构体
+ */
+typedef struct {
+    uint8_t row;                /**< row + col = 哪个键被按了（比如 row=2, col=5 就是第 2 行第 5 列交叉点的键）                      */
+    uint8_t col;                
+    bool    pressed;            /**< pressed = true 是按下，false 是松开   */ 
+} keyboard_event_t;
 
 /**
  * @brief 初始化键盘矩阵 GPIO（行输出 + 列输入上拉）。
