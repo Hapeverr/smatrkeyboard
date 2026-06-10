@@ -293,6 +293,63 @@ key_old[r] = key_val[r];
 | `pressed` | 本次新按下的键（之前为 0，现在为 1） |
 | `released` | 本次新释放的键（之前为 1，现在为 0） |
 
+### Design Decision：行推挽输出 + 列输入上拉
+
+**行引脚 — 推挽输出 (`GPIO_MODE_OUTPUT`)**：
+
+推挽输出能主动输出高/低电平，驱动能力强。扫描时每行依次拉低，其余行保持高电平。
+即使外部电路接了上拉/下拉电阻，推挽输出也能"打赢"，硬件兼容性最好。
+**不需要与硬件队友确认行引脚的默认电平。**
+
+**列引脚 — 输入 + 内部上拉 (`GPIO_MODE_INPUT` + `GPIO_PULLUP_ENABLE`)**：
+
+上拉电阻（~45kΩ 内部）确保无按键时列读到确定的高电平（不悬空）。
+按键按下时行拉低把列拽下去 → 读到低电平 = 检测到按下。
+
+> **⚠️ 硬件对齐点**：列是输入模式，只能读电平。如果队友在列线外接了**下拉电阻**，
+> 内部上拉和外部下拉会打架（分压导致电平不确定）。此时需替换为
+> `GPIO_PULLDOWN_ENABLE` 并翻转扫描逻辑（按下时读到高电平）。
+>
+> **确认方法**：问队友「列线默认是高电平还是低电平？」→ 高电平 = 代码不变。
+
+### Gotcha：`1ULL` vs `1` — GPIO 掩码用 64 位
+
+`gpio_config_t.pin_bit_mask` 是 64 位（`uint64_t`），bit N=1 表示选中 GPIO_NUM_N。
+ESP32-S3 的 GPIO 号可达 48。
+
+```
+// ❌ 错误：1 是 32 位 int，GPIO ≥ 32 时移位溢出
+pin_bit_mask |= (1 << gpio);       // GPIO_NUM_40 → bit 跑到 32 位外面去了
+
+// ✅ 正确：1ULL = unsigned long long (64 位)
+pin_bit_mask |= (1ULL << gpio);    // GPIO_NUM_40 → 稳稳落在 bit40
+```
+
+**症状**：GPIO 号 < 32 时一切正常，≥ 32 时引脚神秘地不工作。
+**预防**：所有 GPIO 掩码操作一律用 `1ULL`，零成本防御。
+
+### Gotcha：`|=` vs `=` — bitmap 循环构建
+
+在 `for` 循环中逐位拼 bitmap 时，必须用 `|=`（或等于），不能用 `=`（赋值）。
+
+```
+// ❌ 错误：每次循环覆盖上一次结果
+for (int c = 0; c < COL_NUM; c++) {
+    if (读到了) {
+        key_val[r] = (1 << c);     // 只有最后一个列被记住！
+    }
+}
+
+// ✅ 正确：|= 只把当前 bit 点亮，不动别人
+for (int c = 0; c < COL_NUM; c++) {
+    if (读到了) {
+        key_val[r] |= (1 << c);    // 每次新增一位，旧的不丢
+    }
+}
+```
+
+读 bitmap 时的对称操作：`|= (1<<c)` 写入，`& (1<<c)` 读出。
+
 ### 必循：设备特定类型定义在 device 头文件
 
 `keyboard_event_t`、`pose_data_t` 等模块专属类型定义在该模块的 device 头文件（如 `keyboard_device.h`），**不放 `config.h`**。
@@ -321,4 +378,6 @@ key_old[r] = key_val[r];
 - [ ] CMake REQUIRES 组件名是否正确（`log` 而非 `esp_log`）？
 - [ ] 设备特定类型（如 `keyboard_event_t`）是否定义在 device 头文件而非 `config.h`？
 - [ ] 输入驱动是否使用 XOR 检测 + 间隔消抖（不逐键计数）？
+- [ ] GPIO 掩码是否使用 `1ULL`（而非 `1`）防止高位溢出？
+- [ ] bitmap 循环构建是否使用 `|=`（而非 `=`）防止覆盖？
 - [ ] `idf.py build` 是否零错误通过？
