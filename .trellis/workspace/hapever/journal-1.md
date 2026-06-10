@@ -235,3 +235,32 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 8: HID 键盘驱动尝试（未完成）
+
+**Date**: 2026-06-09
+**Task**: smartkb-hid-driver
+**Branch**: `master`
+
+### Summary
+
+尝试实现 USB HID 键盘 device 层驱动。完成需求分析与 PRD，但 TinyUSB 组件集成遇阻后代码全部回退。核心收获：ESP-IDF v5.5.4 的正确方式是托管组件 `espressif/tinyusb (>=0.17.0)`。
+
+### Main Changes
+
+（代码全部回退到初始状态，无净变更）
+
+### Git Commits
+
+（无提交）
+
+### Status
+
+[-] **未完成** — 已回退，留待下次
+
+### Next Steps
+
+- 确认 `espressif/tinyusb` 能从组件注册表下载
+- 若不能：从有网的机器拷贝 `managed_components/espressif__tinyusb/`
+- 参考工程：`esp-iot-solution-reference/examples/usb/device/usb_hid_device/`

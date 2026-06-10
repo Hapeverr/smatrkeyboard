@@ -6,7 +6,7 @@ static const char *TAG = "buzzer";
 
 void task_buzzer(void *pvParameters)
 {
-    stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
+    (void)pvParameters;
     ESP_LOGI(TAG, "task running");
     while (1) {
         /* TODO: receive tone commands, set LEDC duty for beeps */
