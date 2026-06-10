@@ -1,0 +1,4 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `D:\u0007naconda3\\python.exe .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": "components/keyboard/keyboard_device.c", "reason": "device层参考实现 — 代码风格、注释密度、命名约定"}
+{"file": "main/config.h", "reason": "全局配置 — USB VID/PID宏应加在此处，队列上下文结构"}
+{"file": ".trellis/tasks/06-09-smartkb-hid-driver/prd.md", "reason": "本任务PRD — 需求、决策、文件清单"}
