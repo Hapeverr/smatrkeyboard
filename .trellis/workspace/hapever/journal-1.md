@@ -264,3 +264,99 @@
 - 确认 `espressif/tinyusb` 能从组件注册表下载
 - 若不能：从有网的机器拷贝 `managed_components/espressif__tinyusb/`
 - 参考工程：`esp-iot-solution-reference/examples/usb/device/usb_hid_device/`
+
+
+## Session 9: HID 驱动实现成功 + 学习模式（进行中）
+
+**Date**: 2026-06-10
+**Task**: smartkb-hid-driver
+**Branch**: `master`
+
+### Summary
+
+自写 TinyUSB HID 键盘 device 层驱动，6 个文件，`idf.py build` 零错误通过。踩坑：TinyUSB 是托管组件非内置、`tusb_config.h` 需全局 include path、HID API 需单独 include `class/hid/hid_device.h`。开始逐行教学模式学习代码。
+
+### Main Changes
+
+7 个文件变更（4 新建 + 2 修改 + 1 删除后重建）：
+- `CMakeLists.txt`（根）：+1 行 `include_directories(components/hid)`
+- `main/idf_component.yml`：新建，声明 `espressif/tinyusb >=0.17.0`
+- `components/hid/tusb_config.h`：新建，TinyUSB 设备配置
+- `components/hid/usb_descriptors.h`：新建，4 个描述符回调声明
+- `components/hid/usb_descriptors.c`：新建，5 层 USB 描述符定义
+- `components/hid/include/hid_device.h`：修改，加 `hid_keyboard_report()`
+- `components/hid/hid_device.c`：重写，TinyUSB 初始化 + 报告发送 + 3 个回调
+- `components/hid/CMakeLists.txt`：修改，加 `espressif__tinyusb` + `log`
+
+### Git Commits
+
+（未提交）
+
+### Learning Progress
+
+**已学完：**
+- ① `tusb_config.h` — TinyUSB 全局配置开关
+- ⑤ `include/hid_device.h` — 公开 API 声明
+- ⑥ `hid_device.c` — `hid_init()` + `hid_keyboard_report()` 逐行讲解
+- ⑥ `hid_device.c` — 三个回调函数（report_complete_cb / get_report / set_report）
+  - 回调机制：weak/strong 符号覆盖、TinyUSB `usbd.c:1144` 处调用咱的回调
+  - 类比串口中断 ISR，同名函数 = 回调入口
+- ③ `usb_descriptors.h` — 4 个描述符回调声明概览
+- ④ `usb_descriptors.c` — ① 设备描述符（18 字节逐字段讲解）
+- ④ `usb_descriptors.c` — ② 配置描述符（9 字节逐字段讲解 + 34 字节构成）
+
+**未学：**
+- ④ `usb_descriptors.c` — 接口描述符（9 字节）
+- ④ `usb_descriptors.c` — HID 类描述符（9 字节）
+- ④ `usb_descriptors.c` — 端点描述符（7 字节）
+- ④ `usb_descriptors.c` — HID 报告描述符（TUD_HID_REPORT_DESC_KEYBOARD 宏）
+- ④ `usb_descriptors.c` — 字符串描述符（4 组 UTF-16LE）
+- ④ `usb_descriptors.c` — 4 个描述符回调函数实现
+- ② `CMakeLists.txt` — 编译接线
+
+### Status
+
+[→] **进行中** — 学习模式，当前进度：描述符 ①② 学完，接口/HID/端点/字符串描述符 + 回调实现 + CMake 未开始
+
+### Notes
+
+- 用户要求：全部学完后，根据学习情况给代码写中文注释
+
+### Next Steps
+
+- 继续 ④ 接口描述符（9 字节 — HID Class/Protocol 核心识别码）
+- 然后 HID 类描述符 → 端点描述符 → 报告描述符 → 字符串 → 回调实现
+
+
+## Session 8: 学习 USB HID 描述符并写中文注释固化理解
+
+**Date**: 2026-06-15
+**Task**: 学习 USB HID 描述符并写中文注释固化理解
+**Branch**: `master`
+
+### Summary
+
+继续 HID 驱动学习：接口描述符(0x03/0x01/0x01三元组)、HID类描述符(目录索引)、端点描述符(IN中断10ms)、报告描述符(TUD_HID_REPORT_DESC_KEYBOARD宏展开)、字符串描述符(UTF-16LE+USB_STR_HEADER)、回调实现。全部学完后给5个文件写中文注释，新建firmware层spec固化TinyUSB HID约定。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2f18855` | (see git log) |
+| `5b0a8f4` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
