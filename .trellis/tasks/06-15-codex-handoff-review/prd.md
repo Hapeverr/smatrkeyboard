@@ -84,7 +84,9 @@
 * 交接审查报告已写入：`handoff-review.md`。
 * 验证结果：
   * `git diff --check` 通过。
-  * `idf.py build` 未能运行：当前 shell 中 ESP-IDF Python env 缺失，`idf.py` 查找的 `C:\Users\lenovo\.espressif\python_env\idf5.5_py3.12_env\Scripts\python.exe` 不存在；PowerShell 执行策略也阻止直接加载 `export.ps1`。
+  * 初始 `idf.py build` 未能运行：当前 shell 中 ESP-IDF Python env 路径与安装路径不一致，且 PowerShell 执行策略阻止直接加载 `export.ps1`。
+  * 已找到 Codex shell 可用构建方式：设置 `IDF_TOOLS_PATH=C:\Espressif`、`IDF_PYTHON_ENV_PATH=C:\Espressif\tools\python\v5.5.4\venv`、`IDF_PYTHON_CHECK_CONSTRAINTS=0`，通过 `activate.py --export` 生成临时环境脚本，再用 `powershell -ExecutionPolicy Bypass` 加载后执行 `idf.py build`。
+  * `idf.py build` 已通过，生成 `build/smartkb.bin`。
 
 ## Optimization Candidates
 
