@@ -396,3 +396,37 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 10: SmartKB app总头文件与键盘/HID健壮性优化
+
+**Date**: 2026-06-15
+**Task**: SmartKB app总头文件与键盘/HID健壮性优化
+**Branch**: `master`
+
+### Summary
+
+完成 keyboard/hid/CMake 方向优化任务：新增 main/bsp_system.h 作为 app 层总头文件入口，app 源文件保持只 include 自身头文件，app 头统一 include bsp_system.h，保留 FreeRTOS queue 作为 app 间通信边界；优化 keyboard_scan 事件缓冲溢出处理并为 keyboard_get_events/hid_keyboard_report 增加空指针 fail-fast；更新 backend spec 固化 app aggregate include 约定；git diff --check 和 idf.py build 均通过，生成 build/smartkb.bin。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `23265c1` | (see git log) |
+| `556fd75` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
