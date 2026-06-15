@@ -1,7 +1,7 @@
 #ifndef SMARTKB_BUZZER_APP_H
 #define SMARTKB_BUZZER_APP_H
 
-#include "config.h"
+#include "bsp_system.h"
 
 #ifdef __cplusplus
 extern "C" {

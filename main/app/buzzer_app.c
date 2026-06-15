@@ -1,6 +1,4 @@
 #include "buzzer_app.h"
-#include "freertos/FreeRTOS.h"
-#include "esp_log.h"
 
 static const char *TAG = "buzzer";
 
