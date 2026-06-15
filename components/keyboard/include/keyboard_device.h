@@ -2,7 +2,7 @@
  * @file    keyboard_device.h
  * @brief   SmartKB 键盘矩阵扫描驱动 — device 层 API
  *
- * 6×16 矩阵，逐行拉低扫描。消抖由调用方的扫描间隔（5ms）保证。
+ * 6×17 矩阵，逐行拉低扫描。消抖由调用方的扫描间隔（5ms）保证。
  * app 层调用方只需：
  *   keyboard_scan();
  *   keyboard_event_t evts[8];
@@ -36,7 +36,7 @@ void keyboard_init(void);
 /**
  * @brief 执行一次全矩阵扫描 + 按键变化检测。
  *
- * 逐行拉低，读 16 列状态 → 与上次快照对比，
+ * 逐行拉低，读 COL_NUM 列状态 → 与上次快照对比，
  * 用 XOR 位运算检出 key_down / key_up，暂存到内部缓冲。
  * app 层 task 应每 5ms 调用一次。
  */

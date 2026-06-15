@@ -7,3 +7,4 @@ idf_component_register(
         log
 )
 target_include_directories(${COMPONENT_LIB} PRIVATE ${CMAKE_SOURCE_DIR}/main)
+target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,-u,tud_hid_descriptor_report_cb")

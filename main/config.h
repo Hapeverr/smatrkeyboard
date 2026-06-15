@@ -24,33 +24,34 @@ extern "C" {
 
 /* Matrix dimensions (6 rows × 16 cols = 96 keys max). */
 #define ROW_NUM  6   /* TODO: confirm with hardware team */
-#define COL_NUM  16  /* TODO: confirm with hardware team */
+#define COL_NUM  17
 
 /* Row GPIO pins — output, one per row. */
-#define ROW_GPIO_0  GPIO_NUM_1   /* TODO: confirm pin */
-#define ROW_GPIO_1  GPIO_NUM_2   /* TODO: confirm pin */
-#define ROW_GPIO_2  GPIO_NUM_3   /* TODO: confirm pin */
-#define ROW_GPIO_3  GPIO_NUM_4   /* TODO: confirm pin */
-#define ROW_GPIO_4  GPIO_NUM_5   /* TODO: confirm pin */
-#define ROW_GPIO_5  GPIO_NUM_6   /* TODO: confirm pin */
+#define ROW_GPIO_0  GPIO_NUM_1
+#define ROW_GPIO_1  GPIO_NUM_2
+#define ROW_GPIO_2  GPIO_NUM_3
+#define ROW_GPIO_3  GPIO_NUM_4
+#define ROW_GPIO_4  GPIO_NUM_5
+#define ROW_GPIO_5  GPIO_NUM_6
 
 /* Column GPIO pins — input with pull-up, one per column. */
-#define COL_GPIO_0   GPIO_NUM_10  /* TODO: confirm pin */
-#define COL_GPIO_1   GPIO_NUM_11  /* TODO: confirm pin */
-#define COL_GPIO_2   GPIO_NUM_12  /* TODO: confirm pin */
-#define COL_GPIO_3   GPIO_NUM_13  /* TODO: confirm pin */
-#define COL_GPIO_4   GPIO_NUM_14  /* TODO: confirm pin */
-#define COL_GPIO_5   GPIO_NUM_15  /* TODO: confirm pin */
-#define COL_GPIO_6   GPIO_NUM_16  /* TODO: confirm pin */
-#define COL_GPIO_7   GPIO_NUM_17  /* TODO: confirm pin */
-#define COL_GPIO_8   GPIO_NUM_18  /* TODO: confirm pin */
-#define COL_GPIO_9   GPIO_NUM_19  /* TODO: confirm pin */
-#define COL_GPIO_10  GPIO_NUM_20  /* TODO: confirm pin */
-#define COL_GPIO_11  GPIO_NUM_21  /* TODO: confirm pin */
-#define COL_GPIO_12  GPIO_NUM_26  /* TODO: confirm pin (skip 22-25 strapping) */
-#define COL_GPIO_13  GPIO_NUM_27  /* TODO: confirm pin */
-#define COL_GPIO_14  GPIO_NUM_28  /* TODO: confirm pin */
-#define COL_GPIO_15  GPIO_NUM_29  /* TODO: confirm pin */
+#define COL_GPIO_0   GPIO_NUM_11
+#define COL_GPIO_1   GPIO_NUM_12
+#define COL_GPIO_2   GPIO_NUM_13
+#define COL_GPIO_3   GPIO_NUM_14
+#define COL_GPIO_4   GPIO_NUM_15
+#define COL_GPIO_5   GPIO_NUM_16
+#define COL_GPIO_6   GPIO_NUM_17
+#define COL_GPIO_7   GPIO_NUM_18
+#define COL_GPIO_8   GPIO_NUM_21
+#define COL_GPIO_9   GPIO_NUM_35
+#define COL_GPIO_10  GPIO_NUM_36
+#define COL_GPIO_11  GPIO_NUM_37
+#define COL_GPIO_12  GPIO_NUM_38
+#define COL_GPIO_13  GPIO_NUM_39
+#define COL_GPIO_14  GPIO_NUM_40
+#define COL_GPIO_15  GPIO_NUM_41
+#define COL_GPIO_16  GPIO_NUM_42
 
 /* Convenience arrays for bulk GPIO configuration. */
 #define ROW_PINS  {ROW_GPIO_0, ROW_GPIO_1, ROW_GPIO_2, \
@@ -58,7 +59,8 @@ extern "C" {
 #define COL_PINS  {COL_GPIO_0,  COL_GPIO_1,  COL_GPIO_2,  COL_GPIO_3,  \
                    COL_GPIO_4,  COL_GPIO_5,  COL_GPIO_6,  COL_GPIO_7,  \
                    COL_GPIO_8,  COL_GPIO_9,  COL_GPIO_10, COL_GPIO_11, \
-                   COL_GPIO_12, COL_GPIO_13, COL_GPIO_14, COL_GPIO_15}
+                   COL_GPIO_12, COL_GPIO_13, COL_GPIO_14, COL_GPIO_15, \
+                   COL_GPIO_16}
 
 /* Scan interval — 5ms per FreeRTOS tick, also serves as debounce. */
 #define KEYBOARD_SCAN_MS  5
