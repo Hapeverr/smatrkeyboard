@@ -178,6 +178,35 @@ stSchedQueueCfgTdf queueTable[] = {
 
 > `QUEUE_COUNT = sizeof(queueTable) / sizeof(...)` 自动计算，不用手动改数字。
 
+### 必循：scheduler 对配置表做 fail-fast 校验
+
+调度器是 task/queue 配置表的运行期边界，不能只依赖人工同步。`vSchedInit()` / `vSchedStart()` 必须尽早暴露配置错误：
+
+| 校验点 | 目的 |
+|------|------|
+| `pstQueues != NULL || ucQueueCount == 0` | 防止传入队列数量但没有队列表 |
+| `ucQueueCount <= SchedQueueMax` | 防止 `queueTable[]` 超出 `emSchedQueueIdTdf` 边界 |
+| `sizeof(queueSlots) / sizeof(queueSlots[0]) == SchedQueueMax` | 防止新增队列枚举但忘记扩展映射表 |
+| `queueSlots[i] != NULL` | 防止某个队列句柄没有写入 `stSchedCtxTdf` 字段 |
+| `ulMaxItems > 0 && ulItemSize > 0` | 防止创建无效队列 |
+| `pcName != NULL && pfnTask != NULL && ulStackSize > 0` | 防止创建无效 task |
+| `xQueueCreate()` / `xTaskCreate()` 返回值 | 低内存或配置错误时记录日志并 fail-fast |
+
+**原因**：队列配置跨 `config.h`、`scheduler.c`、`task_table.c` 三处文件。编译器无法自动证明三处完全同步，运行期校验可以把“空队列句柄”“任务创建失败”这类隐蔽问题提前变成明确错误。
+
+**示例**：
+
+```c
+assert(sizeof(queueSlots) / sizeof(queueSlots[0]) == SchedQueueMax);
+assert(queueSlots[i] != NULL);
+
+QueueHandle_t qh = xQueueCreate(cfg->ulMaxItems, cfg->ulItemSize);
+if (qh == NULL) {
+    ESP_LOGE(TAG, "queue create failed");
+    assert(qh != NULL);
+}
+```
+
 ### 任务函数签名约定
 
 ```c
