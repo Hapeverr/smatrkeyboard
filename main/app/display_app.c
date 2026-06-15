@@ -7,6 +7,7 @@ static const char *TAG = "display";
 void task_display(void *pvParameters)
 {
     stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
+    (void)ctx;
     ESP_LOGI(TAG, "task running");
     while (1) {
         /* TODO: dequeue keyboard/pose/wifi events, render to OLED
