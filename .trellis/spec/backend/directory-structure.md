@@ -35,6 +35,7 @@ smartkb/
 │   ├── config.h                # 全局唯一硬件配置 + stSchedCtxTdf + emSchedQueueIdTdf
 │   ├── task_table.c            # 任务/队列声明式配置表（taskTable[] + queueTable[]）
 │   ├── task_table.h            # 配置表 extern 声明
+│   ├── bsp_system.h            # App-layer aggregate include; does NOT include *_app.h
 │   └── app/                    # App 层 — FreeRTOS 任务
 │       ├── <module>_app.c
 │       └── <module>_app.h
@@ -75,10 +76,15 @@ smartkb/
 |------|------|
 | `<module>_app.c` | FreeRTOS 任务函数 `task_<module>()` |
 | `<module>_app.h` | 头文件，声明 `task_<module>()` |
+| `../bsp_system.h` | App-layer aggregate include for config, scheduler, FreeRTOS, logging, and device APIs |
 
 **规则**：
 - App 层负责任务循环、Queue 通信、业务编排
 - App 层**禁止**直接操作硬件寄存器 —— 通过 device 层接口
+- App `.c` files include only their own `<module>_app.h` by default.
+- App `.h` files include `bsp_system.h`, which provides common project declarations.
+- `bsp_system.h` must not include `*_app.h`; this avoids circular aggregation and keeps app-to-app behavior explicit.
+- App-to-app communication goes through FreeRTOS queues in `stSchedCtxTdf`, not direct calls to other `task_*()` functions.
 
 ### 全局配置 (`main/config.h`)
 

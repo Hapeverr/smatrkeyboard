@@ -94,6 +94,54 @@ INCLUDE_DIRS "." "app"
 
 示例：`SMARTKB_KEYBOARD_DEVICE_H`、`SMARTKB_DISPLAY_APP_H`
 
+### 必循：App aggregate include pattern
+
+SmartKB uses a `bsp_system.h` aggregate header for app-layer learning convenience, but keeps FreeRTOS task boundaries explicit.
+
+```c
+// main/app/keyboard_app.c
+#include "keyboard_app.h"
+
+void task_keyboard(void *pvParameters)
+{
+    stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
+    // Send cross-app data through ctx->qhXxx queues.
+}
+```
+
+```c
+// main/app/keyboard_app.h
+#ifndef SMARTKB_KEYBOARD_APP_H
+#define SMARTKB_KEYBOARD_APP_H
+
+#include "bsp_system.h"
+
+void task_keyboard(void *pvParameters);
+
+#endif /* SMARTKB_KEYBOARD_APP_H */
+```
+
+```c
+// main/bsp_system.h
+#include "config.h"
+#include "scheduler.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/queue.h"
+#include "esp_log.h"
+#include "keyboard_device.h"
+#include "hid_device.h"
+```
+
+Rules:
+- `*_app.c` includes only its own `*_app.h` by default.
+- `*_app.h` includes `bsp_system.h`.
+- `bsp_system.h` includes common framework headers and device headers.
+- `bsp_system.h` does not include `*_app.h`.
+- App modules do not call other `task_*()` functions directly; use FreeRTOS queues for cross-app communication.
+
+Why: this preserves the single-include experience from the STM32 project while preventing bare-metal-style app coupling in FreeRTOS.
+
 ### 必循：添加新模块的步骤
 
 1. 创建 `components/<name>/<name>_device.c` + `include/<name>_device.h`（硬件初始化 `_init()`）
@@ -406,6 +454,10 @@ for (int c = 0; c < COL_NUM; c++) {
 - [ ] 新队列是否在 `stSchedCtxTdf` 和 `emSchedQueueIdTdf` 中同步添加？
 - [ ] CMake REQUIRES 组件名是否正确（`log` 而非 `esp_log`）？
 - [ ] 设备特定类型（如 `keyboard_event_t`）是否定义在 device 头文件而非 `config.h`？
+- [ ] App `.c` 是否默认只 include 自己的 `*_app.h`？
+- [ ] App `.h` 是否 include `bsp_system.h`？
+- [ ] `bsp_system.h` 是否避免 include `*_app.h`？
+- [ ] App 间通信是否走 FreeRTOS queue，而不是直接调用其他 `task_*()`？
 - [ ] 输入驱动是否使用 XOR 检测 + 间隔消抖（不逐键计数）？
 - [ ] GPIO 掩码是否使用 `1ULL`（而非 `1`）防止高位溢出？
 - [ ] bitmap 循环构建是否使用 `|=`（而非 `=`）防止覆盖？
