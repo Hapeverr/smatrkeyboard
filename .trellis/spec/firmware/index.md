@@ -1,0 +1,32 @@
+# Firmware Layer — ESP32-S3 嵌入式固件规范
+
+> SmartKB 项目的固件层编码规范。补充通用的 backend/frontend spec，覆盖嵌入式特有约定。
+
+---
+
+## 可用规范
+
+| 规范 | 用途 | 什么时候读 |
+|------|------|-----------|
+| [TinyUSB HID 约定](./tinyusb-hid-conventions.md) | USB HID 键盘驱动实现规范 | 写/改 USB HID 相关代码前 |
+
+---
+
+## 预开发检查清单
+
+在 `components/hid/` 或任何 USB 相关模块写代码前：
+
+- [ ] TinyUSB 是托管组件（`main/idf_component.yml`），不是 ESP-IDF 内置
+- [ ] `tusb_config.h` 在全局 include 路径下（根 `CMakeLists.txt` 的 `include_directories`）
+- [ ] menuconfig 已开 `CONFIG_TINYUSB_ENABLED=y`
+- [ ] device 层不调 FreeRTOS API（xTaskCreate / vTaskDelay / xQueueSend）
+- [ ] 新文件不超过 400 行（拆！）
+
+---
+
+## 质量检查
+
+- [ ] `idf.py build` 零错误零警告
+- [ ] 所有 `(void)param;` 抑制未使用参数警告
+- [ ] 数组声明顺序满足 C 语言 `sizeof` 依赖
+- [ ] USB 描述符回调函数名严格匹配 TinyUSB 约定
