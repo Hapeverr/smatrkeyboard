@@ -37,6 +37,7 @@
 #include "esp_log.h"
 #include "esp_err.h"
 #include "driver/gpio.h"
+#include <assert.h>
 #include <string.h>
 
 static const char *TAG = "keyboard";
@@ -204,6 +205,8 @@ void keyboard_scan(void)
      * 注意：~key_val 是"按位取反"，bit=1→0, bit=0→1。
      * released = (现在 0) & (变了 1) = 刚才按着、现在松了。
      */
+    bool event_overflow = false;
+
     for (int r = 0; r < ROW_NUM; r++) {
         uint16_t changed  = key_val[r] ^ key_old[r];       // 发生变化的列
         uint16_t pressed  = key_val[r] & changed;           // 刚按下 (key_down)
@@ -214,20 +217,23 @@ void keyboard_scan(void)
             /* & (1<<c)：从 bitmap 里只取第 c 位，非 0 = 该位有效。
              * 这和 Phase 1 的 |= (1<<c) 是对称操作：写时 |=，读时 &。 */
             if (pressed & (1 << c)) {
+                if (pending_cnt >= MAX_EVENTS_PER_SCAN) {
+                    event_overflow = true;
+                    break;
+                }
                 pending[pending_cnt].row     = r;
                 pending[pending_cnt].col     = c;
                 pending[pending_cnt].pressed = true;       // key_down
                 pending_cnt++;
             } else if (released & (1 << c)) {
+                if (pending_cnt >= MAX_EVENTS_PER_SCAN) {
+                    event_overflow = true;
+                    break;
+                }
                 pending[pending_cnt].row     = r;
                 pending[pending_cnt].col     = c;
                 pending[pending_cnt].pressed = false;      // key_up
                 pending_cnt++;
-            }
-
-            /* 安全上限：极端情况（如所有键同时变化）不会溢出 */
-            if (pending_cnt >= MAX_EVENTS_PER_SCAN) {
-                goto done;
             }
         }
 
@@ -235,8 +241,9 @@ void keyboard_scan(void)
         key_old[r] = key_val[r];
     }
 
-done:
-    return;
+    if (event_overflow) {
+        ESP_LOGW(TAG, "event buffer full, some key changes were dropped");
+    }
 }
 
 /* =========================================================================
@@ -245,11 +252,15 @@ done:
 
 uint8_t keyboard_get_events(keyboard_event_t *events, uint8_t max_events)
 {
+    assert(events != NULL || max_events == 0);
+
     /* 取 pending_cnt 和 max_events 的较小值，防止调用方给的缓冲区太小而越界 */
     uint8_t n = (pending_cnt < max_events) ? pending_cnt : max_events;
 
     /* 从内部缓冲 pending[] 拷 n 个事件到调用方提供的 events[] 数组 */
-    memcpy(events, pending, n * sizeof(keyboard_event_t));
+    if (n > 0) {
+        memcpy(events, pending, n * sizeof(keyboard_event_t));
+    }
 
     /* 取走即清空，下一轮 scan 从头填 */
     pending_cnt = 0;

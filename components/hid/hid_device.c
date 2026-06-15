@@ -26,6 +26,7 @@
 #include "esp_log.h"
 #include "tusb.h"
 #include "class/hid/hid_device.h"   /* tud_hid_ready, tud_hid_report, 回调声明 */
+#include <assert.h>
 
 static const char *TAG = "hid";
 
@@ -79,6 +80,8 @@ void hid_init(void)
 
 void hid_keyboard_report(uint8_t modifier, const uint8_t keycode[6])
 {
+    assert(keycode != NULL);
+
     /* tud_hid_ready() = false → 上个报告还在发送中，丢弃本次 */
     if (!tud_hid_ready()) {
         return;
