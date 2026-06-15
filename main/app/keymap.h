@@ -78,14 +78,6 @@ extern "C" {
 #define KC_F10       0x43
 #define KC_F11       0x44
 #define KC_F12       0x45
-#define KC_PSCREEN   0x46
-#define KC_PAUSE     0x48
-#define KC_INSERT    0x49
-#define KC_HOME      0x4A
-#define KC_PAGEUP    0x4B
-#define KC_DELETE    0x4C
-#define KC_END       0x4D
-#define KC_PAGEDOWN  0x4E
 #define KC_RIGHT     0x4F
 #define KC_LEFT      0x50
 #define KC_DOWN      0x51
@@ -110,38 +102,38 @@ static const smartkb_key_t g_keymap[ROW_NUM][COL_NUM] = {
         {KC_ESC, 0}, {KC_F1, 0}, {KC_F2, 0}, {KC_F3, 0}, {KC_F4, 0},
         {KC_F5, 0}, {KC_F6, 0}, {KC_F7, 0}, {KC_F8, 0}, {KC_F9, 0},
         {KC_F10, 0}, {KC_F11, 0}, {KC_F12, 0}, {KC_NO, 0},
-        {KC_PSCREEN, 0}, {KC_PAUSE, 0}, {KC_DELETE, 0},
+        {KC_NO, 0}, {KC_NO, 0}, {KC_NO, 0},
     },
     {
         {KC_GRAVE, 0}, {KC_1, 0}, {KC_2, 0}, {KC_3, 0}, {KC_4, 0},
         {KC_5, 0}, {KC_6, 0}, {KC_7, 0}, {KC_8, 0}, {KC_9, 0},
         {KC_0, 0}, {KC_MINUS, 0}, {KC_EQUAL, 0}, {KC_BSPACE, 0},
-        {KC_NO, 0}, {KC_HOME, 0}, {KC_INSERT, 0},
+        {KC_NO, 0}, {KC_NO, 0}, {KC_NO, 0},
     },
     {
         {KC_TAB, 0}, {KC_Q, 0}, {KC_W, 0}, {KC_E, 0}, {KC_R, 0},
         {KC_T, 0}, {KC_Y, 0}, {KC_U, 0}, {KC_I, 0}, {KC_O, 0},
         {KC_P, 0}, {KC_LBRACKET, 0}, {KC_RBRACKET, 0}, {KC_BSLASH, 0},
-        {KC_NO, 0}, {KC_PAGEUP, 0}, {KC_NO, 0},
+        {KC_NO, 0}, {KC_NO, 0}, {KC_NO, 0},
     },
     {
         {KC_CAPSLOCK, 0}, {KC_A, 0}, {KC_S, 0}, {KC_D, 0}, {KC_F, 0},
         {KC_G, 0}, {KC_H, 0}, {KC_J, 0}, {KC_K, 0}, {KC_L, 0},
         {KC_SEMICOLON, 0}, {KC_QUOTE, 0}, {KC_ENTER, 0}, {KC_NO, 0},
-        {KC_NO, 0}, {KC_PAGEDOWN, 0}, {KC_NO, 0},
+        {KC_NO, 0}, {KC_NO, 0}, {KC_NO, 0},
     },
     {
         {KC_NO, MOD_LSHIFT}, {KC_Z, 0}, {KC_X, 0}, {KC_C, 0}, {KC_V, 0},
         {KC_B, 0}, {KC_N, 0}, {KC_M, 0}, {KC_COMMA, 0}, {KC_DOT, 0},
         {KC_SLASH, 0}, {KC_NO, MOD_RSHIFT}, {KC_NO, 0}, {KC_NO, 0},
-        {KC_UP, 0}, {KC_END, 0}, {KC_NO, 0},
+        {KC_UP, 0}, {KC_NO, 0}, {KC_NO, 0},
     },
     {
         {KC_NO, MOD_LCTRL}, {KC_NO, MOD_LGUI}, {KC_NO, MOD_LALT},
-        {KC_SPACE, 0}, {KC_NO, 0}, {KC_NO, 0}, {KC_NO, 0}, {KC_NO, 0},
-        {KC_NO, 0}, {KC_NO, 0}, {KC_NO, 0}, {KC_NO, MOD_RALT},
-        {KC_NO, MOD_RGUI}, {KC_FN, 0}, {KC_NO, MOD_RCTRL},
-        {KC_LEFT, 0}, {KC_DOWN, 0},
+        {KC_NO, 0}, {KC_NO, 0}, {KC_NO, 0}, {KC_SPACE, 0}, {KC_NO, 0},
+        {KC_NO, 0}, {KC_NO, 0}, {KC_NO, MOD_RALT}, {KC_NO, MOD_RGUI},
+        {KC_FN, 0}, {KC_NO, MOD_RCTRL}, {KC_LEFT, 0}, {KC_DOWN, 0},
+        {KC_RIGHT, 0},
     },
 };
 

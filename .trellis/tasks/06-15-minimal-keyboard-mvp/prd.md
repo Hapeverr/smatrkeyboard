@@ -18,7 +18,8 @@ Build the keyboard core firmware path for the 6x17 hardware matrix: scan the mat
   * The middle four rows should match a conventional keyboard layout.
   * Top row starts with `Esc`, then `F1` through `F12`.
   * Bottom row from left to right is `Ctrl`, `Win`, `Alt`, `Space`, `Alt`, `Win`, `Fn`, `Ctrl`.
-  * Right-side navigation/system keys should be included in the first keymap.
+  * Only the arrow cluster is confirmed in the rightmost columns; no other
+    right-side navigation/system keys are designed yet.
 * The repository already has device-layer keyboard matrix scanning in `components/keyboard/keyboard_device.c`.
 * The repository already has device-layer TinyUSB HID report sending in `components/hid/hid_device.c`.
 * `main/app/keyboard_app.c` and `main/app/hid_app.c` are currently stubs.
@@ -100,10 +101,11 @@ Recommended order:
 * Support key press and key release events.
 * Ignore unmapped/empty matrix positions.
 * First keymap should follow the user-provided conventional layout:
-  * Row 0: `Esc`, `F1`-`F12`, plus optional right-side system keys.
-  * Rows 1-4: conventional number/QWERTY/home/shift rows.
+  * Row 0: `Esc`, `F1`-`F12`, with unused physical positions mapped to `KC_NO`.
+  * Rows 1-4: conventional number/QWERTY/shift rows.
   * Row 5: `Ctrl`, `GUI`, `Alt`, `Space`, `Alt`, `GUI`, `Fn`, `Ctrl`.
-  * Right-side navigation/system keys: `PrintScreen`, `Pause`, `Delete`, `Insert`, `Home`, `PageUp`, `PageDown`, `End`, and arrow keys where present in the layout image.
+  * Rightmost columns: only `Up`, `Left`, `Down`, and `Right` are mapped; all
+    other undesigned positions are `KC_NO`.
 * `Fn` is reserved in the keymap but does not need layer behavior in the first implementation.
 
 ## Acceptance Criteria (Evolving)
