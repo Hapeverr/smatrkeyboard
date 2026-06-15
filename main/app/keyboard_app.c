@@ -1,25 +1,61 @@
-#include "keyboard_app.h"
+/**
+ * @file    keyboard_app.c
+ * @brief   键盘 App 任务 —— 搬运工
+ *
+ * 角色：设备层（扫硬件）和 HID 任务之间的桥梁。
+ * 不关心键码、USB、修饰键——只负责把扫描到的按键事件原样投递到队列。
+ *
+ * 数据流（每 5ms 一轮）：
+ *   keyboard_scan() → keyboard_get_events() → xQueueSend(qhKeyboardHid)
+ *
+ * 5ms 扫描间隔 > 2ms 机械抖动 = 自带消抖，不需要逐键计数器。
+ */
 
-static const char *TAG = "keyboard";
+#include "keyboard_app.h"   /* 自己的头 include bsp_system.h → 带进所有依赖 */
 
+static const char *TAG = "keyboard";   /* ESP_LOGx 日志标签，输出前缀 "keyboard:" */
+
+/**
+ * @brief FreeRTOS 键盘扫描任务入口
+ *
+ * scheduler 在 vSchedStart() 阶段通过 xTaskCreate 启动。
+ * pvParameters → &s_stCtx（全局上下文，包含所有队列句柄）
+ */
 void task_keyboard(void *pvParameters)
 {
+    /* 还原上下文指针：(void *) → (stSchedCtxTdf *) 是编译期类型检查，无机器码 */
     stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
-    ESP_LOGI(TAG, "task running");
+    ESP_LOGI(TAG, "task running");   /* 启动日志，确认任务跑起来了 */
 
+    /* 事件缓冲区：16 个够用，5ms 间隔人手不可能同时触发太多键 */
     keyboard_event_t events[16];
 
     while (1) {
+        /* ---- 第 1 步：扫一轮全矩阵（纯硬件操作，不感知 FreeRTOS） ---- */
         keyboard_scan();
 
-        uint8_t event_count = keyboard_get_events(events, sizeof(events) / sizeof(events[0]));
+        /* ---- 第 2 步：取出本轮检出的事件 ---- */
+        /* sizeof(events)/sizeof(events[0]) = 48/3 = 16，自动算数组长度 */
+        uint8_t event_count = keyboard_get_events(events,
+                                                   sizeof(events) / sizeof(events[0]));
 
+        /* ---- 第 3 步：逐个投递到 HID 队列 ---- */
         for (uint8_t i = 0; i < event_count; i++) {
+            /* 调试日志：Proteus 仿真时队友在 Virtual Terminal 上看 UART0 输出 */
+            ESP_LOGI(TAG, "[scan] row=%u col=%u → %s",
+                     events[i].row, events[i].col,
+                     events[i].pressed ? "DOWN" : "UP");
+
+            /* 防御：队列句柄为空？正常不会，但万一配置错了优雅降级 */
             if (ctx->qhKeyboardHid != NULL) {
+                /* xQueueSend 第三个参数 = 0 → 队列满了立刻放弃，不阻塞
+                 * 丢一个事件比整个键盘卡住要好（下轮扫描自然会重试） */
                 (void)xQueueSend(ctx->qhKeyboardHid, &events[i], 0);
             }
         }
 
+        /* ---- 第 4 步：睡 5ms，等按键抖动过去再扫下一轮 ---- */
+        /* pdMS_TO_TICKS(5)：把毫秒转成 FreeRTOS tick 数 */
         vTaskDelay(pdMS_TO_TICKS(KEYBOARD_SCAN_MS));
     }
 }
