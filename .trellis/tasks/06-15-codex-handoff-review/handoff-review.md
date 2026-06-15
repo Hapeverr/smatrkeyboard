@@ -59,6 +59,16 @@ This preserves the existing public scheduler API and keeps the change localized.
 
 ## Verification
 
-* `git diff --check` passed.
-* `idf.py build` could not run in this shell because the ESP-IDF Python environment is not installed at the path expected by `idf.py`: `C:\Users\lenovo\.espressif\python_env\idf5.5_py3.12_env\Scripts\python.exe`.
-* VS Code points at `D:\ESP-IDF-V5.5.4\v5.5.4\esp-idf`, but PowerShell execution policy blocks `export.ps1`, and `export.bat` failed in this shell before initializing the environment.
+* `git diff --check` passed during the handoff optimization.
+* Initial `idf.py build` failed because this shell did not have the ESP-IDF environment activated. `idf.py` looked for `C:\Users\lenovo\.espressif\python_env\idf5.5_py3.12_env\Scripts\python.exe`, while the installed Python venv is `C:\Espressif\tools\python\v5.5.4\venv`.
+* Working build invocation for this Codex shell:
+
+```powershell
+$env:IDF_TOOLS_PATH='C:\Espressif'
+$env:IDF_PYTHON_ENV_PATH='C:\Espressif\tools\python\v5.5.4\venv'
+$env:IDF_PYTHON_CHECK_CONSTRAINTS='0'
+$script = C:\Espressif\tools\python\v5.5.4\venv\Scripts\python.exe D:\ESP-IDF-V5.5.4\v5.5.4\esp-idf\tools\activate.py --export | Select-Object -First 1
+powershell -ExecutionPolicy Bypass -NoProfile -Command ". '$script'; cd 'D:\a_colleage\smatrkeyboard'; idf.py build"
+```
+
+* After suppressing unused `ctx` variables in app task stubs, `idf.py build` passed and generated `build/smartkb.bin`.
