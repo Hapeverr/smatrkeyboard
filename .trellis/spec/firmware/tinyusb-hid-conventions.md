@@ -222,3 +222,57 @@ void tud_hid_set_report_cb(...) { /* 处理 LED */ }
 | 3 | 修饰键策略 | API 直接传参 | device 层不猜键码含义 |
 | 4 | LED 指示灯 | 暂不实现 | 硬件未到，描述符已预留通道 |
 | 5 | Report ID | 不用（=0） | 单键盘非复合设备 |
+---
+
+## ESP-IDF 5.5.4 + TinyUSB 0.19.x Build Contract
+
+### Scope / Trigger
+
+Use this contract when editing `components/hid/tusb_config.h` or
+`components/hid/CMakeLists.txt` for the SmartKB USB HID keyboard.
+
+### Required `tusb_config.h` macros
+
+`CFG_TUD_HID` is not enough by itself. The device stack and ESP32-S3 root port
+mode must be explicit:
+
+```c
+#define CFG_TUD_ENABLED           1
+#define CFG_TUD_MAX_SPEED         OPT_MODE_DEFAULT_SPEED
+#define CFG_TUSB_RHPORT0_MODE     (OPT_MODE_DEVICE | OPT_MODE_FULL_SPEED)
+#define CFG_TUD_HID               1
+```
+
+### Required CMake link option
+
+When TinyUSB is linked as the managed `espressif__tinyusb` static component,
+force the project HID report descriptor callback to be retained:
+
+```cmake
+target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,-u,tud_hid_descriptor_report_cb")
+```
+
+### Validation / Error Matrix
+
+| Condition | Expected behavior |
+| --- | --- |
+| Missing `CFG_TUD_ENABLED` / `CFG_TUSB_RHPORT0_MODE` | Device stack or rhport setup may not be enabled as intended |
+| Missing forced callback retention | Link can fail or TinyUSB can resolve the weak descriptor path instead of the project callback |
+| Contract present | `idf.py build` links and generates `build/smartkb.bin` |
+
+### Wrong vs Correct
+
+Wrong:
+
+```c
+#define CFG_TUD_HID 1
+```
+
+Correct:
+
+```c
+#define CFG_TUD_ENABLED           1
+#define CFG_TUD_MAX_SPEED         OPT_MODE_DEFAULT_SPEED
+#define CFG_TUSB_RHPORT0_MODE     (OPT_MODE_DEVICE | OPT_MODE_FULL_SPEED)
+#define CFG_TUD_HID               1
+```
