@@ -27,6 +27,8 @@ void vSchedInit(stSchedTaskCfgTdf *pstTasks, uint8_t ucTaskCount,
                 stSchedQueueCfgTdf *pstQueues, uint8_t ucQueueCount)
 {
     assert(pstTasks && ucTaskCount > 0);
+    assert((pstQueues != NULL) || (ucQueueCount == 0));
+    assert(ucQueueCount <= SchedQueueMax);
 
     /* ---- 保存配置 ---- */
     s_pstTasks      = pstTasks;
@@ -47,13 +49,25 @@ void vSchedInit(stSchedTaskCfgTdf *pstTasks, uint8_t ucTaskCount,
         [SchedQueueWifiDisplay] = &s_stCtx.qhWifiDisplay,
     };
 
-    for (uint8_t i = 0; i < s_ucQueueCount && i < SchedQueueMax; i++) 
+    assert(sizeof(queueSlots) / sizeof(queueSlots[0]) == SchedQueueMax);
+
+    for (uint8_t i = 0; i < s_ucQueueCount; i++)
     {
-        QueueHandle_t qh = xQueueCreate(s_pstQueues[i].ulMaxItems,s_pstQueues[i].ulItemSize);
-        assert(qh != NULL);
+        assert(queueSlots[i] != NULL);
+        assert(s_pstQueues[i].ulMaxItems > 0);
+        assert(s_pstQueues[i].ulItemSize > 0);
+
+        QueueHandle_t qh = xQueueCreate(s_pstQueues[i].ulMaxItems,
+                                        s_pstQueues[i].ulItemSize);
+        if (qh == NULL) {
+            ESP_LOGE(TAG, "queue[%d] create failed (%"PRIu32" x %"PRIu32" bytes)",
+                     i, s_pstQueues[i].ulMaxItems, s_pstQueues[i].ulItemSize);
+            assert(qh != NULL);
+        }
+
         *queueSlots[i] = qh;
         ESP_LOGI(TAG, "queue[%d] created (%"PRIu32" x %"PRIu32" bytes)",
-                                            i, s_pstQueues[i].ulMaxItems, s_pstQueues[i].ulItemSize);
+                 i, s_pstQueues[i].ulMaxItems, s_pstQueues[i].ulItemSize);
     }
 
     /* ================================================================
@@ -61,6 +75,8 @@ void vSchedInit(stSchedTaskCfgTdf *pstTasks, uint8_t ucTaskCount,
      * ================================================================ */
     for (uint8_t i = 0; i < s_ucTaskCount; i++) 
     {
+        assert(s_pstTasks[i].pcName != NULL);
+
         if (s_pstTasks[i].pfnInit) 
         {
             ESP_LOGI(TAG, "init: %s", s_pstTasks[i].pcName);
@@ -77,15 +93,24 @@ stSchedCtxTdf *pstSchedGetCtx(void)
 void vSchedStart(void)
 {
     for (uint8_t i = 0; i < s_ucTaskCount; i++) {
+        assert(s_pstTasks[i].pcName != NULL);
+        assert(s_pstTasks[i].pfnTask != NULL);
+        assert(s_pstTasks[i].ulStackSize > 0);
+
         ESP_LOGI(TAG, "create task: %s (prio %d, stack %"PRIu32")",
                  s_pstTasks[i].pcName, (int)s_pstTasks[i].ucPriority,
                  s_pstTasks[i].ulStackSize);
-        xTaskCreate(s_pstTasks[i].pfnTask,
-                    s_pstTasks[i].pcName,
-                    s_pstTasks[i].ulStackSize,
-                    (void *)&s_stCtx,
-                    s_pstTasks[i].ucPriority,
-                    NULL);
+        BaseType_t ret = xTaskCreate(s_pstTasks[i].pfnTask,
+                                     s_pstTasks[i].pcName,
+                                     s_pstTasks[i].ulStackSize,
+                                     (void *)&s_stCtx,
+                                     s_pstTasks[i].ucPriority,
+                                     NULL);
+        if (ret != pdPASS) {
+            ESP_LOGE(TAG, "task create failed: %s (ret %ld)",
+                     s_pstTasks[i].pcName, (long)ret);
+            assert(ret == pdPASS);
+        }
     }
     ESP_LOGI(TAG, "%d tasks running", s_ucTaskCount);
 }
