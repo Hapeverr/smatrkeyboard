@@ -1,15 +1,15 @@
 /**
  * @file    keyboard_device.c
- * @brief   SmartKB 键盘矩阵扫描驱动实现 — 6×16 矩阵，逐行扫描
+ * @brief   SmartKB 键盘矩阵扫描驱动实现 — 6×17 矩阵，逐行扫描
  *
  * === 扫描原理 ===
  *
- * 6 行输出（推挽） + 16 列输入（内部上拉），交叉点 = 按键。
+ * 6 行输出（推挽） + 17 列输入（内部上拉），交叉点 = 按键。
  *
  *   正常（无按键）：行高 × 列上拉 → 列读到高电平
  *   按下：行拉低 × 按键导通 → 列被拽低 → 读到低电平
  *
- * 每轮逐行拉低，读 16 列，用 uint16_t bitmap 存储每行的列状态
+ * 每轮逐行拉低，读 17 列，用 uint32_t bitmap 存储每行的列状态
  *（bit=1 表示该列读到低电平，即按键按下）。
  *
  * === 消抖策略 ===
@@ -50,23 +50,23 @@ static const char *TAG = "keyboard";
 #define MAX_EVENTS_PER_SCAN  16
 
 /**
- * @brief 本次扫描的 6×16 按键状态 bitmap。
+ * @brief 本次扫描的 6×17 按键状态 bitmap。
  *
  * key_val[r] 的 bit c = 1 表示 (第 r 行, 第 c 列) 的按键当前被按下。
- * uint16_t → 每行最多表达 16 列，6 个 uint16_t 覆盖全矩阵 96 键。
- * 位运算（|、&、^）同时算完 16 位，每位独立互不干扰。
+ * uint32_t → 每行最多表达 32 列，足够覆盖 17 列矩阵。
+ * 位运算（|、&、^）同时算完整行 bitmap，每位独立互不干扰。
  */
-static uint16_t key_val[ROW_NUM];
+static uint32_t key_val[ROW_NUM];
 
 /**
  * @brief 上一轮扫描的 bitmap，与 key_val 异或检出变化。
  */
-static uint16_t key_old[ROW_NUM];
+static uint32_t key_old[ROW_NUM];
 
 /**
  * @brief 本轮检测到的按键事件暂存区（事件驱动）。
  *
- * 存的是"发生了变化的键"，而非全部 96 键状态。
+ * 存的是"发生了变化的键"，而非全部矩阵状态。
  * 没有变化的键（一直按着 / 一直没按）不会出现在这里。
  */
 static keyboard_event_t pending[MAX_EVENTS_PER_SCAN];
@@ -168,9 +168,9 @@ void keyboard_scan(void)
 
     /* ===== Phase 1 — 逐行扫描读列 =====
      *
-     * 每行依次拉低，读 16 列，用 uint16_t bitmap 记录：
+     * 每行依次拉低，读 COL_NUM 列，用 uint32_t bitmap 记录：
      *
-     *   for c in 0..15:
+     *   for c in 0..COL_NUM-1:
      *       if 列[c] == 低电平:     // 行拉低把列拽下去了 → 有人按
      *           key_val[r] |= (1<<c)  // 点亮 bit c（只改这一位，|= 不动别人）
      *
@@ -183,7 +183,7 @@ void keyboard_scan(void)
         key_val[r] = 0;                      // 清空当前行 bitmap，逐列往里填
         for (int c = 0; c < COL_NUM; c++) {
             if (gpio_get_level(cols[c]) == 0) {
-                key_val[r] |= (1 << c);      // bit c = 1，表示 (r,c) 按下
+                key_val[r] |= (1UL << c);    // bit c = 1，表示 (r,c) 按下
             }
         }
 
@@ -193,7 +193,7 @@ void keyboard_scan(void)
     /* ===== Phase 2 — XOR 变化检测 =====
      *
      * 用当前 bitmap 与上次 bitmap 做 XOR，只检出"有变化"的键。
-     * 三连公式（16 位一次性并行计算，每一位独立）：
+     * 三连公式（每行 bitmap 一次性并行计算，每一位独立）：
      *
      *   changed  = key_val ^ key_old        // 异或：bit 不一样 = 1（有变化）
      *   pressed  = key_val & changed        // 现在按着 + 有变化 = 刚按下
@@ -208,15 +208,15 @@ void keyboard_scan(void)
     bool event_overflow = false;
 
     for (int r = 0; r < ROW_NUM; r++) {
-        uint16_t changed  = key_val[r] ^ key_old[r];       // 发生变化的列
-        uint16_t pressed  = key_val[r] & changed;           // 刚按下 (key_down)
-        uint16_t released = (~key_val[r]) & changed;        // 刚松开 (key_up)
+        uint32_t changed  = key_val[r] ^ key_old[r];       // 发生变化的列
+        uint32_t pressed  = key_val[r] & changed;           // 刚按下 (key_down)
+        uint32_t released = (~key_val[r]) & changed;        // 刚松开 (key_up)
 
         /* 逐列检查 pressed/released，匹配的填入 pending[] */
         for (int c = 0; c < COL_NUM; c++) {
             /* & (1<<c)：从 bitmap 里只取第 c 位，非 0 = 该位有效。
              * 这和 Phase 1 的 |= (1<<c) 是对称操作：写时 |=，读时 &。 */
-            if (pressed & (1 << c)) {
+            if (pressed & (1UL << c)) {
                 if (pending_cnt >= MAX_EVENTS_PER_SCAN) {
                     event_overflow = true;
                     break;
@@ -225,7 +225,7 @@ void keyboard_scan(void)
                 pending[pending_cnt].col     = c;
                 pending[pending_cnt].pressed = true;       // key_down
                 pending_cnt++;
-            } else if (released & (1 << c)) {
+            } else if (released & (1UL << c)) {
                 if (pending_cnt >= MAX_EVENTS_PER_SCAN) {
                     event_overflow = true;
                     break;

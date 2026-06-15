@@ -17,6 +17,9 @@ extern "C" {
  *--------------------------------------------------------------------*/
 
 /* 开启 HID 设备类——咱只要键盘这一个功能 */
+#define CFG_TUD_ENABLED           1
+#define CFG_TUD_MAX_SPEED         OPT_MODE_DEFAULT_SPEED
+#define CFG_TUSB_RHPORT0_MODE     (OPT_MODE_DEVICE | OPT_MODE_FULL_SPEED)
 #define CFG_TUD_HID               1
 
 /* HID 端点缓冲区大小。USB Full Speed 每包最多 64 字节，
