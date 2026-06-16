@@ -6,34 +6,45 @@
 #include "esp_oled_ssd1309.h"
 #include "esp_log.h"
 #include "i2c_bus.h"
+#include <stdarg.h>
+#include <stdio.h>
 
 static const char *TAG = "display";
 
-#define DISPLAY_WIDTH         128
-#define DISPLAY_HEIGHT        64
-#define DISPLAY_LINE_HEIGHT   DISPLAY_FONT_HEIGHT
+#define DISPLAY_WIDTH         64
+#define DISPLAY_HEIGHT        128
+#define DISPLAY_HW_WIDTH      128
+#define DISPLAY_HW_HEIGHT     64
+#define DISPLAY_CHAR_WIDTH    8
+#define DISPLAY_CHAR_HEIGHT   16
+#define DISPLAY_LINE_HEIGHT   DISPLAY_CHAR_HEIGHT
 #define DISPLAY_LINE_COUNT    (DISPLAY_HEIGHT / DISPLAY_LINE_HEIGHT)
-#define DISPLAY_FONT_PAGES    (DISPLAY_FONT_HEIGHT / 8)
-#define DISPLAY_CHAR_BYTES    ((DISPLAY_FONT_WIDTH / 8) * DISPLAY_FONT_HEIGHT)
+#define DISPLAY_CHAR_PAGES    (DISPLAY_CHAR_WIDTH / 8)
+#define DISPLAY_CHAR_BYTES    ((DISPLAY_CHAR_WIDTH / 8) * DISPLAY_CHAR_HEIGHT)
+#define DISPLAY_PRINTF_BUFFER 128
 
 static esp_lcd_panel_io_handle_t s_oled_io;
 static esp_lcd_panel_handle_t s_oled_panel;
 
-static void font_to_page_bitmap(const uint16_t *glyph, uint8_t bitmap[DISPLAY_CHAR_BYTES])
+static void font_to_small_portrait_bitmap(const uint16_t *glyph,
+                                          uint8_t bitmap[DISPLAY_CHAR_BYTES])
 {
-    for (uint8_t page = 0; page < DISPLAY_FONT_PAGES; page++) {
-        for (uint8_t col = 0; col < DISPLAY_FONT_WIDTH; col++) {
+    for (uint8_t page = 0; page < DISPLAY_CHAR_PAGES; page++) {
+        for (uint8_t col = 0; col < DISPLAY_CHAR_HEIGHT; col++) {
             uint8_t column_bits = 0;
 
             for (uint8_t bit = 0; bit < 8; bit++) {
-                uint8_t row = (uint8_t)(page * 8 + bit);
-                uint16_t row_mask = (uint16_t)(1U << (DISPLAY_FONT_WIDTH - 1 - col));
-                if ((glyph[row] & row_mask) != 0) {
+                uint8_t small_col = (uint8_t)(page * 8 + bit);
+                uint8_t src_col = (uint8_t)(small_col * DISPLAY_FONT_WIDTH / DISPLAY_CHAR_WIDTH);
+                uint8_t src_row = (uint8_t)((DISPLAY_CHAR_HEIGHT - 1 - col) *
+                                            DISPLAY_FONT_HEIGHT / DISPLAY_CHAR_HEIGHT);
+                uint16_t row_mask = (uint16_t)(1U << (DISPLAY_FONT_WIDTH - 1 - src_col));
+                if ((glyph[src_row] & row_mask) != 0) {
                     column_bits |= (uint8_t)(1U << bit);
                 }
             }
 
-            bitmap[page * DISPLAY_FONT_WIDTH + col] = column_bits;
+            bitmap[page * DISPLAY_CHAR_HEIGHT + col] = column_bits;
         }
     }
 }
@@ -59,7 +70,7 @@ void display_init(void)
     ESP_ERROR_CHECK(esp_lcd_new_panel_io_i2c(bus_handle, &io_cfg, &s_oled_io));
 
     esp_lcd_panel_ssd1309_config_t ssd1309_cfg = {
-        .height = DISPLAY_HEIGHT,
+        .height = DISPLAY_HW_HEIGHT,
     };
     esp_lcd_panel_dev_config_t panel_cfg = {
         .bits_per_pixel = 1,
@@ -73,10 +84,12 @@ void display_init(void)
                                               &s_oled_panel));
     ESP_ERROR_CHECK(esp_lcd_panel_init(s_oled_panel));
     ESP_ERROR_CHECK(esp_lcd_panel_invert_color(s_oled_panel, true));
-    ESP_ERROR_CHECK(esp_lcd_panel_mirror(s_oled_panel, true, true));
+    // TODO: hardware-verify mirror values for the portrait-mounted OLED.
+    ESP_ERROR_CHECK(esp_lcd_panel_mirror(s_oled_panel, false, true));
 
-    ESP_LOGI(TAG, "initialized (SSD1309 @ 0x%02X, %dx%d)",
-             OLED_I2C_ADDR, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+    ESP_LOGI(TAG, "initialized (SSD1309 @ 0x%02X, logical %dx%d, hardware %dx%d)",
+             OLED_I2C_ADDR, DISPLAY_WIDTH, DISPLAY_HEIGHT,
+             DISPLAY_HW_WIDTH, DISPLAY_HW_HEIGHT);
 }
 
 esp_err_t display_draw_char(uint8_t x, uint8_t y, char ch)
@@ -86,9 +99,9 @@ esp_err_t display_draw_char(uint8_t x, uint8_t y, char ch)
         return ret;
     }
 
-    if ((x + DISPLAY_FONT_WIDTH) > DISPLAY_WIDTH ||
-        (y + DISPLAY_FONT_HEIGHT) > DISPLAY_HEIGHT ||
-        (y % 8) != 0) {
+    if ((x + DISPLAY_CHAR_WIDTH) > DISPLAY_WIDTH ||
+        (y + DISPLAY_CHAR_HEIGHT) > DISPLAY_HEIGHT ||
+        (x % 8) != 0) {
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -98,11 +111,14 @@ esp_err_t display_draw_char(uint8_t x, uint8_t y, char ch)
 
     uint8_t bitmap[DISPLAY_CHAR_BYTES];
     const uint16_t *glyph = display_font_16x24[ch - DISPLAY_FONT_FIRST_CHAR];
-    font_to_page_bitmap(glyph, bitmap);
+    font_to_small_portrait_bitmap(glyph, bitmap);
 
-    return esp_lcd_panel_draw_bitmap(s_oled_panel, x, y,
-                                     x + DISPLAY_FONT_WIDTH,
-                                     y + DISPLAY_FONT_HEIGHT,
+    uint8_t hw_x = y;
+    uint8_t hw_y = (uint8_t)(DISPLAY_HW_HEIGHT - x - DISPLAY_CHAR_WIDTH);
+
+    return esp_lcd_panel_draw_bitmap(s_oled_panel, hw_x, hw_y,
+                                     hw_x + DISPLAY_CHAR_HEIGHT,
+                                     hw_y + DISPLAY_CHAR_WIDTH,
                                      bitmap);
 }
 
@@ -114,12 +130,12 @@ esp_err_t display_draw_text(uint8_t x, uint8_t y, const char *text)
 
     uint8_t cursor_x = x;
     while (*text != '\0' &&
-           (cursor_x + DISPLAY_FONT_WIDTH) <= DISPLAY_WIDTH) {
+           (cursor_x + DISPLAY_CHAR_WIDTH) <= DISPLAY_WIDTH) {
         esp_err_t ret = display_draw_char(cursor_x, y, *text);
         if (ret != ESP_OK) {
             return ret;
         }
-        cursor_x += DISPLAY_FONT_WIDTH;
+        cursor_x += DISPLAY_CHAR_WIDTH;
         text++;
     }
 
@@ -133,4 +149,19 @@ esp_err_t display_print_line(uint8_t line, const char *text)
     }
 
     return display_draw_text(0, line * DISPLAY_LINE_HEIGHT, text);
+}
+
+esp_err_t display_printf(uint8_t line, const char *format, ...)
+{
+    if (format == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    char buf[DISPLAY_PRINTF_BUFFER];
+    va_list args;
+    va_start(args, format);
+    (void)vsnprintf(buf, sizeof(buf), format, args);
+    va_end(args);
+
+    return display_print_line(line, buf);
 }

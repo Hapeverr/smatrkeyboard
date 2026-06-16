@@ -13,6 +13,8 @@ void display_init(void);
 esp_err_t display_draw_char(uint8_t x, uint8_t y, char ch);
 esp_err_t display_draw_text(uint8_t x, uint8_t y, const char *text);
 esp_err_t display_print_line(uint8_t line, const char *text);
+esp_err_t display_printf(uint8_t line, const char *format, ...)
+    __attribute__((format(printf, 2, 3)));
 
 #ifdef __cplusplus
 }
