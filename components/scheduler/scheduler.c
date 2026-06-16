@@ -7,6 +7,8 @@
 
 #include "scheduler.h"
 #include "esp_log.h"
+#include "esp_err.h"
+#include "i2c_bus.h"
 #include <assert.h>
 
 static const char *TAG = "scheduler";
@@ -35,6 +37,8 @@ void vSchedInit(stSchedTaskCfgTdf *pstTasks, uint8_t ucTaskCount,
     s_ucTaskCount   = ucTaskCount;
     s_pstQueues     = pstQueues;
     s_ucQueueCount  = ucQueueCount;
+
+    ESP_ERROR_CHECK(i2c_bus_init());
 
     /* ================================================================
      * Phase 1: 创建所有 Queue

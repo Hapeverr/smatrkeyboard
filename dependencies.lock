@@ -19,9 +19,20 @@ dependencies:
     source:
       type: idf
     version: 5.5.4
+  waveshare/esp_oled_ssd1309:
+    component_hash: 9954ce33c8dcc6a5da1d1c1bc724a8cd333e44bf6133af641542134cdc513b21
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.3'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.0.2
 direct_dependencies:
 - espressif/tinyusb
 - idf
-manifest_hash: 12ce3c8e292cc1b88d04291db85c1ff8f1614e71d19dd211d45bd8c97264ad4f
+- waveshare/esp_oled_ssd1309
+manifest_hash: a8efaaed0923a6f779d176cfb69fe64b22959004c4b340735d9834f7b9b9fbb5
 target: esp32s3
 version: 2.0.0

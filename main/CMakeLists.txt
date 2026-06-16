@@ -12,6 +12,7 @@ idf_component_register(
                 "app"
     REQUIRES
         scheduler
+        i2c
         keyboard
         display
         pose

@@ -69,8 +69,8 @@ extern "C" {
  * I2C0 Bus — shared by SSD1306 OLED + MPU6050 IMU
  * ------------------------------------------------------------------------ */
 
-#define I2C0_SCL_PIN      GPIO_NUM_39  /* TODO: confirm pin */
-#define I2C0_SDA_PIN      GPIO_NUM_38  /* TODO: confirm pin */
+#define I2C0_SCL_PIN      GPIO_NUM_9
+#define I2C0_SDA_PIN      GPIO_NUM_8
 #define I2C0_CLK_SPEED    100000       /* Hz — 100 kHz standard mode */
 #define I2C0_PORT         0           /* i2c_port_num_t: I2C_NUM_0 */
 #define I2C0_TIMEOUT_MS   100
