@@ -14,6 +14,20 @@ esp_err_t i2c_bus_init(void);
 i2c_master_bus_handle_t i2c_bus_get_handle(void);
 ```
 
+ESP-IDF v5 I2C device attachment pattern:
+
+```c
+i2c_device_config_t dev_cfg = {
+    .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+    .device_address = MPU6050_I2C_ADDR,
+    .scl_speed_hz = I2C0_CLK_SPEED,
+};
+i2c_master_bus_add_device(bus_handle, &dev_cfg, &device_handle);
+i2c_master_transmit(device_handle, tx_buf, tx_len, I2C0_TIMEOUT_MS);
+i2c_master_transmit_receive(device_handle, &reg, 1, rx_buf, rx_len,
+                            I2C0_TIMEOUT_MS);
+```
+
 SSD1309 display API:
 
 ```c
@@ -32,6 +46,13 @@ esp_err_t display_printf(uint8_t line, const char *format, ...)
   `pfnInit` callback, so `display_init()` and `pose_init()` can assume the bus
   exists.
 - I2C pins and addresses live in `main/config.h`.
+- ESP-IDF v5 `i2c_master_transmit()`, `i2c_master_receive()`, and
+  `i2c_master_transmit_receive()` take an `i2c_master_dev_handle_t`, not an
+  `i2c_master_bus_handle_t`.
+- Non-display I2C peripherals should fetch the shared bus with
+  `i2c_bus_get_handle()`, attach their device with `i2c_master_bus_add_device()`,
+  store the returned device handle in the component, and use that device handle
+  for register reads/writes.
 - Display uses `waveshare/esp_oled_ssd1309` through ESP-IDF `esp_lcd_panel`.
 - SSD1309 panel IO must set `dc_bit_offset = 6`.
 - SSD1309 panel config must use `esp_lcd_panel_ssd1309_config_t.height = 64`.
@@ -58,6 +79,9 @@ esp_err_t display_printf(uint8_t line, const char *format, ...)
 | Condition | Behavior |
 | --- | --- |
 | `i2c_bus_get_handle()` returns `NULL` in a device init | fail with `ESP_ERR_INVALID_STATE` |
+| `i2c_master_bus_add_device()` fails | fail during device init with the ESP-IDF error |
+| an I2C read API is called before its device handle is created | return `ESP_ERR_INVALID_STATE` |
+| caller passes `NULL` output buffer to an I2C read API | return `ESP_ERR_INVALID_ARG` |
 | `i2c_new_master_bus()` fails | log error and return the ESP-IDF error |
 | text pointer is `NULL` | return `ESP_ERR_INVALID_ARG` |
 | format pointer is `NULL` | return `ESP_ERR_INVALID_ARG` |
@@ -74,6 +98,10 @@ obtain the handle with `i2c_bus_get_handle()`.
 Base: a new I2C peripheral probes or attaches a device using the shared bus and
 keeps its address in `main/config.h`.
 
+Base: a register-based I2C peripheral stores an `i2c_master_dev_handle_t` after
+`i2c_master_bus_add_device()`, then uses that handle for all
+`i2c_master_transmit*()` calls.
+
 Base: callers use `display_printf(line, "cnt:%d", count)` for one-line display
 status instead of allocating their own formatting buffer.
 
@@ -82,6 +110,10 @@ for example `CNT:%04lu` or `I2C0 OK`.
 
 Bad: a device module calls `i2c_new_master_bus()` directly. The second module on
 I2C0 can fail at runtime because the bus is already installed.
+
+Bad: code passes the shared bus handle into ESP-IDF v5 transmit/receive APIs.
+Those APIs require the per-device handle returned by
+`i2c_master_bus_add_device()`.
 
 Bad: display formatting uses `vsprintf()` or writes into a caller-provided
 unbounded buffer.
@@ -92,6 +124,9 @@ unbounded buffer.
 - `idf.py build` must pass with zero errors.
 - Search for `i2c_new_master_bus`; only `components/i2c/i2c_bus.c` should call
   it.
+- Search register-based I2C devices for `i2c_master_transmit` or
+  `i2c_master_transmit_receive`; each call should use a component-owned device
+  handle, not the shared bus handle.
 - Search display init for `esp_lcd_panel_invert_color(..., true)` and
   `esp_lcd_panel_mirror(...)`.
 - Search `components/` and `main/` for `vsprintf`; it must not appear in
@@ -119,6 +154,48 @@ void pose_init(void)
     i2c_master_bus_handle_t bus = i2c_bus_get_handle();
     ESP_ERROR_CHECK(bus ? ESP_OK : ESP_ERR_INVALID_STATE);
     ESP_ERROR_CHECK(i2c_master_probe(bus, MPU6050_I2C_ADDR, I2C0_TIMEOUT_MS));
+}
+```
+
+Wrong:
+
+```c
+esp_err_t pose_read_register(uint8_t reg, uint8_t *value)
+{
+    i2c_master_bus_handle_t bus = i2c_bus_get_handle();
+    return i2c_master_transmit_receive(bus, &reg, 1, value, 1,
+                                       I2C0_TIMEOUT_MS);
+}
+```
+
+Correct:
+
+```c
+static i2c_master_dev_handle_t s_mpu6050_dev;
+
+void pose_init(void)
+{
+    i2c_master_bus_handle_t bus = i2c_bus_get_handle();
+    ESP_ERROR_CHECK(bus ? ESP_OK : ESP_ERR_INVALID_STATE);
+
+    i2c_device_config_t dev_cfg = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+        .device_address = MPU6050_I2C_ADDR,
+        .scl_speed_hz = I2C0_CLK_SPEED,
+    };
+    ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev_cfg, &s_mpu6050_dev));
+}
+
+esp_err_t pose_read_register(uint8_t reg, uint8_t *value)
+{
+    if (value == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (s_mpu6050_dev == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    return i2c_master_transmit_receive(s_mpu6050_dev, &reg, 1, value, 1,
+                                       I2C0_TIMEOUT_MS);
 }
 ```
 
