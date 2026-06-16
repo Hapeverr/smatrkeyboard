@@ -38,6 +38,9 @@ esp_err_t display_print_line(uint8_t line, const char *text);
 - Text drawing is a thin bitmap layer over `esp_lcd_panel_draw_bitmap()`.
 - Extracted font data files may exceed the normal 400-line guideline when the
   expanded formatting improves glyph reviewability.
+- The 16x24 font source is row-major `uint16_t` data, but SSD1309 bitmap flushes
+  are page-major: convert rows into 8-pixel page bytes before calling
+  `esp_lcd_panel_draw_bitmap()`.
 
 ## 4. Validation & Error Matrix
 
@@ -47,6 +50,7 @@ esp_err_t display_print_line(uint8_t line, const char *text);
 | `i2c_new_master_bus()` fails | log error and return the ESP-IDF error |
 | text pointer is `NULL` | return `ESP_ERR_INVALID_ARG` |
 | character rectangle exceeds 128x64 display bounds | return `ESP_ERR_INVALID_ARG` |
+| character y coordinate is not 8-pixel page aligned | return `ESP_ERR_INVALID_ARG` |
 | unsupported character is requested | draw `?` |
 
 ## 5. Good / Base / Bad Cases

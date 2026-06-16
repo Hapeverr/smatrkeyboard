@@ -66,7 +66,7 @@ extern "C" {
 #define KEYBOARD_SCAN_MS  5
 
 /* ------------------------------------------------------------------------
- * I2C0 Bus — shared by SSD1306 OLED + MPU6050 IMU
+ * I2C0 Bus — shared by SSD1309 OLED + MPU6050 IMU
  * ------------------------------------------------------------------------ */
 
 #define I2C0_SCL_PIN      GPIO_NUM_9
@@ -83,7 +83,7 @@ extern "C" {
  * Buzzer — LEDC PWM
  * ------------------------------------------------------------------------ */
 
-#define BUZZER_GPIO        GPIO_NUM_21  /* TODO: confirm pin */
+#define BUZZER_GPIO        GPIO_NUM_10
 #define BUZZER_LEDC_TIMER  LEDC_TIMER_0
 #define BUZZER_LEDC_CH     LEDC_CHANNEL_0
 #define BUZZER_LEDC_MODE   LEDC_LOW_SPEED_MODE

@@ -6,7 +6,6 @@
 #include "esp_oled_ssd1309.h"
 #include "esp_log.h"
 #include "i2c_bus.h"
-#include <string.h>
 
 static const char *TAG = "display";
 
@@ -14,15 +13,29 @@ static const char *TAG = "display";
 #define DISPLAY_HEIGHT        64
 #define DISPLAY_LINE_HEIGHT   DISPLAY_FONT_HEIGHT
 #define DISPLAY_LINE_COUNT    (DISPLAY_HEIGHT / DISPLAY_LINE_HEIGHT)
+#define DISPLAY_FONT_PAGES    (DISPLAY_FONT_HEIGHT / 8)
 #define DISPLAY_CHAR_BYTES    ((DISPLAY_FONT_WIDTH / 8) * DISPLAY_FONT_HEIGHT)
 
 static esp_lcd_panel_io_handle_t s_oled_io;
 static esp_lcd_panel_handle_t s_oled_panel;
 
-static void font_row_to_bytes(uint16_t row, uint8_t *out)
+static void font_to_page_bitmap(const uint16_t *glyph, uint8_t bitmap[DISPLAY_CHAR_BYTES])
 {
-    out[0] = (uint8_t)(row >> 8);
-    out[1] = (uint8_t)(row & 0xFF);
+    for (uint8_t page = 0; page < DISPLAY_FONT_PAGES; page++) {
+        for (uint8_t col = 0; col < DISPLAY_FONT_WIDTH; col++) {
+            uint8_t column_bits = 0;
+
+            for (uint8_t bit = 0; bit < 8; bit++) {
+                uint8_t row = (uint8_t)(page * 8 + bit);
+                uint16_t row_mask = (uint16_t)(1U << (DISPLAY_FONT_WIDTH - 1 - col));
+                if ((glyph[row] & row_mask) != 0) {
+                    column_bits |= (uint8_t)(1U << bit);
+                }
+            }
+
+            bitmap[page * DISPLAY_FONT_WIDTH + col] = column_bits;
+        }
+    }
 }
 
 static esp_err_t display_require_panel(void)
@@ -74,7 +87,8 @@ esp_err_t display_draw_char(uint8_t x, uint8_t y, char ch)
     }
 
     if ((x + DISPLAY_FONT_WIDTH) > DISPLAY_WIDTH ||
-        (y + DISPLAY_FONT_HEIGHT) > DISPLAY_HEIGHT) {
+        (y + DISPLAY_FONT_HEIGHT) > DISPLAY_HEIGHT ||
+        (y % 8) != 0) {
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -84,9 +98,7 @@ esp_err_t display_draw_char(uint8_t x, uint8_t y, char ch)
 
     uint8_t bitmap[DISPLAY_CHAR_BYTES];
     const uint16_t *glyph = display_font_16x24[ch - DISPLAY_FONT_FIRST_CHAR];
-    for (uint8_t row = 0; row < DISPLAY_FONT_HEIGHT; row++) {
-        font_row_to_bytes(glyph[row], &bitmap[row * 2]);
-    }
+    font_to_page_bitmap(glyph, bitmap);
 
     return esp_lcd_panel_draw_bitmap(s_oled_panel, x, y,
                                      x + DISPLAY_FONT_WIDTH,
