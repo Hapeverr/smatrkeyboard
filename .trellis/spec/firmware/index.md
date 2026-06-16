@@ -9,6 +9,7 @@
 | 规范 | 用途 | 什么时候读 |
 |------|------|-----------|
 | [TinyUSB HID 约定](./tinyusb-hid-conventions.md) | USB HID 键盘驱动实现规范 | 写/改 USB HID 相关代码前 |
+| [I2C Bus and SSD1309 Display Conventions](./i2c-display-conventions.md) | Shared I2C0 bus and SSD1309 OLED contracts | Before editing `components/i2c/`, display, pose, or other I2C devices |
 
 ---
 
@@ -19,6 +20,7 @@
 - [ ] TinyUSB 是托管组件（`main/idf_component.yml`），不是 ESP-IDF 内置
 - [ ] `tusb_config.h` 在全局 include 路径下（根 `CMakeLists.txt` 的 `include_directories`）
 - [ ] menuconfig 已开 `CONFIG_TINYUSB_ENABLED=y`
+- [ ] I2C0 devices use `i2c_bus_get_handle()` instead of creating their own master bus
 - [ ] device 层不调 FreeRTOS API（xTaskCreate / vTaskDelay / xQueueSend）
 - [ ] 新文件不超过 400 行（拆！）
 
