@@ -4,5 +4,7 @@ idf_component_register(
     REQUIRES
         i2c
         driver
+        esp_common
+        log
 )
 target_include_directories(${COMPONENT_LIB} PRIVATE ${CMAKE_SOURCE_DIR}/main)
