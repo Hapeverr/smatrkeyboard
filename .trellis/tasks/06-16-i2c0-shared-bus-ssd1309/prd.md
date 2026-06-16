@@ -52,7 +52,7 @@ Fix the SmartKB I2C0 wiring and runtime ownership so display and pose devices sh
 * Extract the needed ASCII font data from `D:\keil5project\STM32_Test\16zhenti\APP\fonts.h` into a SmartKB-owned display font file rather than copying the external Keil header wholesale.
 * Preserve the STM32 font data format semantics: `uint16_t` array, 16 columns x 24 rows per character, row-major, ASCII order.
 * Keep extracted font data readable for review; font data files are allowed to exceed the normal 400-line new-file guideline.
-* Convert each font row from `uint16_t` to two bytes in the display buffer, then flush with `esp_lcd_panel_draw_bitmap()`.
+* Convert each row-major font glyph from `uint16_t` rows into SSD1309 page-major bitmap bytes, then flush with `esp_lcd_panel_draw_bitmap()`.
 * Refactor pose device code to stop creating its own bus and keep its `0x68` probe behavior.
 * Update CMake dependencies so display and pose can depend on the new I2C bus component.
 * Update scheduler init order so shared I2C bus init happens before display and pose init.
@@ -99,6 +99,7 @@ Fix the SmartKB I2C0 wiring and runtime ownership so display and pose devices sh
 * Actual Waveshare header is `esp_oled_ssd1309.h`; vendor config type is `esp_lcd_panel_ssd1309_config_t`.
 * Verification: `git diff --check` passed; `idf.py build` passed on 2026-06-16 and generated `build/smartkb.bin`.
 * User clarified that extracted font data does not need to stay under 400 lines; detailed per-character formatting is preferred for this file.
+* OLED code review found that SSD1309 `draw_bitmap()` expects page-major bytes, so text rendering converts the detailed row-major font into page/column order at draw time.
 
 ## Technical Approach
 
