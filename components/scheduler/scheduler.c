@@ -52,6 +52,7 @@ void vSchedInit(stSchedTaskCfgTdf *pstTasks, uint8_t ucTaskCount,
         [SchedQueuePoseDisplay] = &s_stCtx.qhPoseDisplay,
         [SchedQueueWifiDisplay] = &s_stCtx.qhWifiDisplay,
         [SchedQueueBuzzerCommand] = &s_stCtx.qhBuzzerCommand,
+        [SchedQueueRgbCommand] = &s_stCtx.qhRgbCommand,
     };
 
     assert(sizeof(queueSlots) / sizeof(queueSlots[0]) == SchedQueueMax);

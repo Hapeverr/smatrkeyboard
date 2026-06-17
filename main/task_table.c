@@ -18,6 +18,7 @@
 #include "buzzer_device.h"
 #include "wifi_device.h"
 #include "stats_device.h"
+#include "rgb_device.h"
 
 #include "keyboard_app.h"
 #include "display_app.h"
@@ -26,6 +27,7 @@
 #include "buzzer_app.h"
 #include "wifi_app.h"
 #include "stats_app.h"
+#include "rgb_app.h"
 
 /* ====================================================================
  * 本地常量 — 任务栈大小、优先级、队列容量。
@@ -38,6 +40,7 @@
 #define BUZZER_STACK      2048
 #define WIFI_STACK        8192
 #define STATS_STACK       4096
+#define RGB_STACK         3072
 
 #define KEYBOARD_PRIO     5
 #define DISPLAY_PRIO      3
@@ -46,6 +49,7 @@
 #define BUZZER_PRIO       2
 #define WIFI_PRIO         1
 #define STATS_PRIO        3
+#define RGB_PRIO          2
 
 #define KBD_STATS_QSIZE   32
 #define KBD_HID_QSIZE     32
@@ -53,6 +57,7 @@
 #define POSE_DISPLAY_QSIZE 16
 #define WIFI_DISPLAY_QSIZE 8
 #define BUZZER_COMMAND_QSIZE 8
+#define RGB_COMMAND_QSIZE 8
 
 /* ====================================================================
  * 任务索引枚举（供队列配置中的 task_a / task_b 引用）
@@ -65,6 +70,7 @@ enum {
     TASK_IDX_BUZZER,
     TASK_IDX_WIFI,
     TASK_IDX_STATS,
+    TASK_IDX_RGB,
 };
 
 /* ====================================================================
@@ -128,6 +134,14 @@ stSchedTaskCfgTdf taskTable[] = {
         .ulStackSize = STATS_STACK,
         .ucPriority  = STATS_PRIO,
     },
+    {
+        .pcName      = "rgb",
+        .pfnTask     = task_rgb,
+        .pfnInit     = rgb_init,
+        .ulPeriodMs  = RGB_TASK_TICK_MS,
+        .ulStackSize = RGB_STACK,
+        .ucPriority  = RGB_PRIO,
+    },
 };
 
 const uint8_t TASK_COUNT = sizeof(taskTable) / sizeof(stSchedTaskCfgTdf);
@@ -175,6 +189,12 @@ stSchedQueueCfgTdf queueTable[] = {
         .ulMaxItems = BUZZER_COMMAND_QSIZE,
         .iTaskA     = TASK_IDX_POSE,
         .iTaskB     = TASK_IDX_BUZZER,
+    },
+    [SchedQueueRgbCommand] = {
+        .ulItemSize = sizeof(rgb_command_t),
+        .ulMaxItems = RGB_COMMAND_QSIZE,
+        .iTaskA     = TASK_IDX_DISPLAY,
+        .iTaskB     = TASK_IDX_RGB,
     },
 };
 

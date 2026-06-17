@@ -8,6 +8,7 @@ idf_component_register(
                 "app/buzzer_app.c"
                 "app/wifi_app.c"
                 "app/stats_app.c"
+                "app/rgb_app.c"
     INCLUDE_DIRS "."
                 "app"
     REQUIRES
@@ -20,6 +21,7 @@ idf_component_register(
         buzzer
         wifi
         stats
+        rgb
         nvs_flash
         esp_netif
         esp_event
