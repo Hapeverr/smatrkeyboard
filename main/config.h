@@ -91,6 +91,18 @@ extern "C" {
 #define BUZZER_LEDC_RES    LEDC_TIMER_8_BIT
 
 /* ------------------------------------------------------------------------
+ * RGB LED - WS2812B single-wire LED
+ * ------------------------------------------------------------------------ */
+
+#define RGB_GPIO                     GPIO_NUM_47
+#define RGB_LED_COUNT                1
+#define RGB_RMT_RESOLUTION_HZ        10000000U
+#define RGB_TASK_TICK_MS             20U
+#define RGB_DEFAULT_EFFECT_PERIOD_MS 1000U
+#define RGB_DEFAULT_BRIGHTNESS       32U
+#define RGB_BRIGHTNESS_MAX           255U
+
+/* ------------------------------------------------------------------------
  * WiFi Station Configuration (placeholders)
  * ------------------------------------------------------------------------ */
 
@@ -140,6 +152,7 @@ typedef struct {
     QueueHandle_t qhPoseDisplay;        /**< 姿态传感器 → OLED 显示队列  */
     QueueHandle_t qhWifiDisplay;        /**< WiFi 状态 → OLED 显示队列   */
     QueueHandle_t qhBuzzerCommand;      /**< App 报警命令 → 蜂鸣器队列    */
+    QueueHandle_t qhRgbCommand;         /**< App 灯效命令 → RGB 队列      */
 } stSchedCtxTdf;
 
 /**
@@ -155,6 +168,7 @@ typedef enum {
     SchedQueuePoseDisplay,          /**< 姿态   → 屏幕            */
     SchedQueueWifiDisplay,          /**< WiFi   → 屏幕            */
     SchedQueueBuzzerCommand,        /**< App    → 蜂鸣器          */
+    SchedQueueRgbCommand,           /**< App    → RGB             */
     SchedQueueMax                   /**< 队列总数，用于边界检查    */
 } emSchedQueueIdTdf;
 
