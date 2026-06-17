@@ -52,6 +52,7 @@
 #define KBD_DISPLAY_QSIZE 16
 #define POSE_DISPLAY_QSIZE 16
 #define WIFI_DISPLAY_QSIZE 8
+#define BUZZER_COMMAND_QSIZE 8
 
 /* ====================================================================
  * 任务索引枚举（供队列配置中的 task_a / task_b 引用）
@@ -168,6 +169,12 @@ stSchedQueueCfgTdf queueTable[] = {
         .ulMaxItems = WIFI_DISPLAY_QSIZE,
         .iTaskA     = TASK_IDX_WIFI,
         .iTaskB     = TASK_IDX_DISPLAY,
+    },
+    [SchedQueueBuzzerCommand] = {
+        .ulItemSize = sizeof(buzzer_command_t),
+        .ulMaxItems = BUZZER_COMMAND_QSIZE,
+        .iTaskA     = TASK_IDX_POSE,
+        .iTaskB     = TASK_IDX_BUZZER,
     },
 };
 
