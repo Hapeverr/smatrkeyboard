@@ -138,6 +138,7 @@ typedef struct {
     QueueHandle_t qhKeyboardDisplay;    /**< 键盘 → OLED 显示队列       */
     QueueHandle_t qhPoseDisplay;        /**< 姿态传感器 → OLED 显示队列  */
     QueueHandle_t qhWifiDisplay;        /**< WiFi 状态 → OLED 显示队列   */
+    QueueHandle_t qhBuzzerCommand;      /**< App 报警命令 → 蜂鸣器队列    */
 } stSchedCtxTdf;
 
 /**
@@ -152,6 +153,7 @@ typedef enum {
     SchedQueueKbdDisplay,           /**< 键盘 → 屏幕            */
     SchedQueuePoseDisplay,          /**< 姿态   → 屏幕            */
     SchedQueueWifiDisplay,          /**< WiFi   → 屏幕            */
+    SchedQueueBuzzerCommand,        /**< App    → 蜂鸣器          */
     SchedQueueMax                   /**< 队列总数，用于边界检查    */
 } emSchedQueueIdTdf;
 
