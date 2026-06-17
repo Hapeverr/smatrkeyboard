@@ -636,3 +636,36 @@ Implemented WS2812B RGB LED support on IO47 with led_strip RMT backend, RGB devi
 ### Next Steps
 
 - None - task complete
+
+
+## Session 17: 学习三个新驱动API — buzzer/wifi/rgb
+
+**Date**: 2026-06-17
+**Task**: 学习三个新驱动API — buzzer/wifi/rgb
+**Branch**: `master`
+
+### Summary
+
+学习 buzzer/wifi/rgb 三个驱动模块的公开 API 和使用方法（不深入底层），学完后给 6 个头文件补中文注释，idf.py build 零错误通过。记录 ESP-IDF 编译方法到 memory。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4088953` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
