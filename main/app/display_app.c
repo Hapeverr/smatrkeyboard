@@ -76,6 +76,8 @@ void task_display(void *pvParameters)
     /* ---- 姿态数据缓存 + 有效标志 ---- */
     pose_data_t pose = {0};       /* 初始化为全 0 */
     bool pose_valid = false;      /* 还没收到过真实数据 */
+    display_msg_t wifi_msg = {0};
+    bool wifi_valid = false;
 
     /* ---- 画静态行（只在启动时执行一次）---- */
     ESP_ERROR_CHECK(display_printf(0, "SmartKB"));     /* 第 0 行：项目名          */
@@ -83,6 +85,7 @@ void task_display(void *pvParameters)
     ESP_ERROR_CHECK(display_printf(2, "P: --.-"));     /* 第 2 行：pitch 占位       */
     ESP_ERROR_CHECK(display_printf(3, "R: --.-"));     /* 第 3 行：roll  占位       */
     ESP_ERROR_CHECK(display_printf(4, "Y:  0.0"));     /* 第 4 行：yaw   占位       */
+    ESP_ERROR_CHECK(display_printf(5, "WiFi:--"));
 
     while (1) {
         /* ================================================================
@@ -97,6 +100,10 @@ void task_display(void *pvParameters)
          * ================================================================ */
         while (xQueueReceive(ctx->qhPoseDisplay, &pose, 0) == pdPASS) {
             pose_valid = true;   /* 标记"收到过数据"，每收到一条就覆盖 pose */
+        }
+
+        while (xQueueReceive(ctx->qhWifiDisplay, &wifi_msg, 0) == pdPASS) {
+            wifi_valid = true;
         }
 
         /* ---- ② 只有收到过数据才刷新姿态行 ---- */
@@ -115,6 +122,10 @@ void task_display(void *pvParameters)
             ESP_ERROR_CHECK(display_printf(2, "P:%5.1f", (double)pose.pitch));
             ESP_ERROR_CHECK(display_printf(3, "R:%5.1f", (double)pose.roll));
             ESP_ERROR_CHECK(display_printf(4, "Y:%5.1f", (double)pose.yaw));
+        }
+
+        if (wifi_valid) {
+            ESP_ERROR_CHECK(display_printf(5, "%s", wifi_msg.text));
         }
 
         /* ---- ③ 帧计数器：证明任务还在跑 ---- */
