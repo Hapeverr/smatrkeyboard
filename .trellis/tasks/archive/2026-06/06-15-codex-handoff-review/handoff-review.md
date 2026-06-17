@@ -26,7 +26,7 @@ This matches the repo spec in `.trellis/spec/backend/directory-structure.md` and
 
 ## Main Risks
 
-* The product main path is not connected yet. `task_keyboard()` does not call `keyboard_scan()` or send events, and `task_hid()` does not dequeue events or call `hid_keyboard_report()`.
+* ~~The product main path is not connected yet.~~ **Updated 2026-06-17**: keyboard→HID main path is now connected (Session 10–11). `task_keyboard()` calls `keyboard_scan()` → `keyboard_get_events()` → `xQueueSend(qhKeyboardHid)`, and `task_hid()` dequeues via `xQueueReceive(qhKeyboardHid)` → `hid_keyboard_report()`. Awaiting hardware verification.
 * Queue mapping had an avoidable footgun: adding a queue requires synchronized edits in `config.h`, `task_table.c`, and `scheduler.c`. Before this task, missing a `queueSlots[]` entry could compile but fail later.
 * `keyboard_scan()` stores at most 16 changed events per scan. That may be acceptable for MVP, but it should be called out when implementing full keyboard behavior.
 * Display and pose both create an I2C master bus in their own device init functions. That may conflict once both modules are enabled against the same `I2C0_PORT`; it deserves a later shared I2C bus design task.
