@@ -566,3 +566,38 @@ Finished SmartKB buzzer support as a silent-by-default alarm primitive: added LE
 ### Next Steps
 
 - None - task complete
+
+
+## Session 15: WiFi foundation module
+
+**Date**: 2026-06-17
+**Task**: WiFi foundation module
+**Branch**: `master`
+
+### Summary
+
+Finished SmartKB WiFi foundation: added STA connection state tracking, retry/failure handling, queryable WiFi state, English OLED status reporting, and documented the WiFi IoT readiness contract. Verified git diff --check and idf.py build.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `cdc908d` | (see git log) |
+| `0f27d32` | (see git log) |
+| `c810873` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
