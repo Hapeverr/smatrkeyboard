@@ -96,6 +96,7 @@ extern "C" {
 
 #define WIFI_SSID      "YOUR_SSID"        /* TODO: configure */
 #define WIFI_PASSWORD  "YOUR_PASSWORD"    /* TODO: configure */
+#define WIFI_MAX_RETRY 5                  /* STA reconnect attempts */
 
 /* ------------------------------------------------------------------------
  * NVS Partition
