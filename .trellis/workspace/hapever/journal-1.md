@@ -531,3 +531,38 @@ Completed portrait OLED display app output, documented display printf and 8x16 p
 ### Next Steps
 
 - None - task complete
+
+
+## Session 14: Buzzer driver alarm command support
+
+**Date**: 2026-06-17
+**Task**: Buzzer driver alarm command support
+**Branch**: `master`
+
+### Summary
+
+Finished SmartKB buzzer support as a silent-by-default alarm primitive: added LEDC start/stop APIs, buzzer command payload and queue, scheduler wiring, firmware buzzer spec, and task PRD. Verified git diff --check and idf.py build.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1bdcbbe` | (see git log) |
+| `f94a240` | (see git log) |
+| `d5083e0` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
