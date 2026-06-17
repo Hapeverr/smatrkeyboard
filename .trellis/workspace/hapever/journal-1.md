@@ -601,3 +601,38 @@ Finished SmartKB WiFi foundation: added STA connection state tracking, retry/fai
 ### Next Steps
 
 - None - task complete
+
+
+## Session 16: RGB LED driver module
+
+**Date**: 2026-06-17
+**Task**: RGB LED driver module
+**Branch**: `master`
+
+### Summary
+
+Implemented WS2812B RGB LED support on IO47 with led_strip RMT backend, RGB device APIs, app command queue, solid/blink/breath effects, scheduler wiring, and firmware RGB conventions. Verified git diff --check and idf.py build.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0e77777` | (see git log) |
+| `31dc047` | (see git log) |
+| `66707bb` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
