@@ -13,6 +13,7 @@
 | [I2C Bus and SSD1309 Display Conventions](./i2c-display-conventions.md) | Shared I2C0 bus and SSD1309 OLED contracts | Before editing `components/i2c/`, display, pose, or other I2C devices |
 | [Buzzer Conventions](./buzzer-conventions.md) | LEDC buzzer API and alarm command queue contract | Before editing `components/buzzer/`, `main/app/buzzer_app.*`, or future posture/AI alarm code |
 | [WiFi Conventions](./wifi-conventions.md) | WiFi STA connection, state API, and IoT readiness contract | Before editing `components/wifi/`, `main/app/wifi_app.*`, or future MQTT / HTTP upload code |
+| [RGB LED Conventions](./rgb-conventions.md) | WS2812B RGB LED API and lighting command queue contract | Before editing `components/rgb/`, `main/app/rgb_app.*`, or future visual status / personalization code |
 
 ---
 
@@ -24,6 +25,7 @@
 - [ ] I2C0 devices use `i2c_bus_get_handle()` instead of creating their own master bus.
 - [ ] Buzzer users send `buzzer_command_t` through `ctx->qhBuzzerCommand` instead of calling LEDC directly.
 - [ ] WiFi/MQTT users wait for `wifi_get_state()` to report `WIFI_DEVICE_ONLINE` before cloud traffic.
+- [ ] RGB users send `rgb_command_t` through `ctx->qhRgbCommand` instead of calling `led_strip_*` directly.
 - [ ] Device layer does not call FreeRTOS task/queue APIs such as `xTaskCreate`, `vTaskDelay`, or `xQueueSend`.
 - [ ] New files stay under 400 lines unless generated data or reviewability justifies an exception.
 
@@ -37,3 +39,4 @@
 - [ ] TinyUSB descriptor callback names strictly match the TinyUSB contract.
 - [ ] Buzzer boot remains silent unless a command is explicitly sent.
 - [ ] WiFi status text fits the 8-character portrait OLED line.
+- [ ] RGB boot remains off unless a command is explicitly sent.
