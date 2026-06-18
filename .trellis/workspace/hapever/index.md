@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 17
-- **Last Active**: 2026-06-17
+- **Total Sessions**: 18
+- **Last Active**: 2026-06-18
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~671 | Active |
+| `journal-1.md` | ~706 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 18 | 2026-06-18 | Complete local custom keyboard loop | `77983f6`, `6d70edd`, `240d7c0` | `master` |
 | 17 | 2026-06-17 | 学习三个新驱动API — buzzer/wifi/rgb | `4088953` | `master` |
 | 16 | 2026-06-17 | RGB LED driver module | `0e77777`, `31dc047`, `66707bb` | `master` |
 | 15 | 2026-06-17 | WiFi foundation module | `cdc908d`, `0f27d32`, `c810873` | `master` |

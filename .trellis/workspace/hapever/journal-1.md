@@ -669,3 +669,38 @@ Implemented WS2812B RGB LED support on IO47 with led_strip RMT backend, RGB devi
 ### Next Steps
 
 - None - task complete
+
+
+## Session 18: Complete local custom keyboard loop
+
+**Date**: 2026-06-18
+**Task**: Complete local custom keyboard loop
+**Branch**: `master`
+
+### Summary
+
+Implemented the local custom-keyboard closure: Fn action layer with macro extension points, keyboard event fan-out to HID/stats/OLED, WPM/key stats with NVS persistence, OLED keyboard-first status, RGB feedback, and firmware spec documentation.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `77983f6` | (see git log) |
+| `6d70edd` | (see git log) |
+| `240d7c0` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
