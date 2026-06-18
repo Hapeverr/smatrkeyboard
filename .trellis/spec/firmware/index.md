@@ -14,6 +14,7 @@
 | [Buzzer Conventions](./buzzer-conventions.md) | LEDC buzzer API and alarm command queue contract | Before editing `components/buzzer/`, `main/app/buzzer_app.*`, or future posture/AI alarm code |
 | [WiFi Conventions](./wifi-conventions.md) | WiFi STA connection, state API, and IoT readiness contract | Before editing `components/wifi/`, `main/app/wifi_app.*`, or future MQTT / HTTP upload code |
 | [RGB LED Conventions](./rgb-conventions.md) | WS2812B RGB LED API and lighting command queue contract | Before editing `components/rgb/`, `main/app/rgb_app.*`, or future visual status / personalization code |
+| [Keyboard Local Experience Conventions](./keyboard-conventions.md) | Fn layer, keyboard event fan-out, local stats, and OLED keyboard status contract | Before editing keyboard app/HID layer behavior, stats, OLED keyboard feedback, or future macros |
 
 ---
 
@@ -26,6 +27,8 @@
 - [ ] Buzzer users send `buzzer_command_t` through `ctx->qhBuzzerCommand` instead of calling LEDC directly.
 - [ ] WiFi/MQTT users wait for `wifi_get_state()` to report `WIFI_DEVICE_ONLINE` before cloud traffic.
 - [ ] RGB users send `rgb_command_t` through `ctx->qhRgbCommand` instead of calling `led_strip_*` directly.
+- [ ] Keyboard event fan-out to HID/stats/display uses non-blocking queue sends.
+- [ ] Fn/local actions use the HID-layer action dispatch path and do not emit `KC_FN` as a host key.
 - [ ] Device layer does not call FreeRTOS task/queue APIs such as `xTaskCreate`, `vTaskDelay`, or `xQueueSend`.
 - [ ] New files stay under 400 lines unless generated data or reviewability justifies an exception.
 
@@ -40,3 +43,4 @@
 - [ ] Buzzer boot remains silent unless a command is explicitly sent.
 - [ ] WiFi status text fits the 8-character portrait OLED line.
 - [ ] RGB boot remains off unless a command is explicitly sent.
+- [ ] OLED keyboard status strings fit the 8-character portrait line budget.
