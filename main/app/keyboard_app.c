@@ -15,6 +15,16 @@
 
 static const char *TAG = "keyboard";   /* ESP_LOGx 日志标签，输出前缀 "keyboard:" */
 
+static void keyboard_publish_event(QueueHandle_t queue,
+                                   const keyboard_event_t *event)
+{
+    if (queue == NULL || event == NULL) {
+        return;
+    }
+
+    (void)xQueueSend(queue, event, 0);
+}
+
 /**
  * @brief FreeRTOS 键盘扫描任务入口
  *
@@ -46,12 +56,11 @@ void task_keyboard(void *pvParameters)
                      events[i].row, events[i].col,
                      events[i].pressed ? "DOWN" : "UP");
 
-            /* 防御：队列句柄为空？正常不会，但万一配置错了优雅降级 */
-            if (ctx->qhKeyboardHid != NULL) {
-                /* xQueueSend 第三个参数 = 0 → 队列满了立刻放弃，不阻塞
-                 * 丢一个事件比整个键盘卡住要好（下轮扫描自然会重试） */
-                (void)xQueueSend(ctx->qhKeyboardHid, &events[i], 0);
-            }
+            /* Non-blocking fan-out: HID is the main path, stats/display are
+             * best-effort side channels and must never stall scanning. */
+            keyboard_publish_event(ctx->qhKeyboardHid, &events[i]);
+            keyboard_publish_event(ctx->qhKeyboardStats, &events[i]);
+            keyboard_publish_event(ctx->qhKeyboardDisplay, &events[i]);
         }
 
         /* ---- 第 4 步：睡 5ms，等按键抖动过去再扫下一轮 ---- */

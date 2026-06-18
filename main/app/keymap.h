@@ -94,6 +94,13 @@ extern "C" {
 #define KC_SLASH     0x38   /* / */
 #define KC_CAPSLOCK  0x39
 
+/* ---- Navigation / system keys used by the Fn layer ---- */
+#define KC_HOME      0x4A
+#define KC_PAGEUP    0x4B
+#define KC_DELETE    0x4C
+#define KC_END       0x4D
+#define KC_PAGEDOWN  0x4E
+
 /* ---- F1~F12 ---- */
 #define KC_F1        0x3A
 #define KC_F2        0x3B
@@ -277,6 +284,11 @@ static inline const char *keycode_name(uint8_t keycode)
     case KC_DOT:       return ".";
     case KC_SLASH:     return "/";
     case KC_CAPSLOCK:  return "Caps";
+    case KC_HOME:      return "Home";
+    case KC_PAGEUP:    return "PgUp";
+    case KC_DELETE:    return "Del";
+    case KC_END:       return "End";
+    case KC_PAGEDOWN:  return "PgDn";
     /* F 区 */
     case KC_F1:        return "F1";   case KC_F2:   return "F2";
     case KC_F3:        return "F3";   case KC_F4:   return "F4";
@@ -290,6 +302,25 @@ static inline const char *keycode_name(uint8_t keycode)
     case KC_LEFT:      return "Left";
     case KC_RIGHT:     return "Right";
     default:           return "?";
+    }
+}
+
+static inline const char *smartkb_key_name(smartkb_key_t key)
+{
+    if (key.keycode != KC_NO) {
+        return keycode_name(key.keycode);
+    }
+
+    switch (key.modifier) {
+    case MOD_LCTRL:  return "LCtrl";
+    case MOD_LSHIFT: return "LShift";
+    case MOD_LALT:   return "LAlt";
+    case MOD_LGUI:   return "LGUI";
+    case MOD_RCTRL:  return "RCtrl";
+    case MOD_RSHIFT: return "RShift";
+    case MOD_RALT:   return "RAlt";
+    case MOD_RGUI:   return "RGUI";
+    default:         return "--";
     }
 }
 

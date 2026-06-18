@@ -14,6 +14,7 @@
 
 #include "hid_app.h"     /* bsp_system.h → FreeRTOS / config / hid_device */
 #include "keymap.h"      /* keymap_get() + keycode_name() + key/modifier macros */
+#include "rgb_app.h"
 
 static const char *TAG = "hid";
 
@@ -33,6 +34,142 @@ static const bool DEBUG_REPORT = true;
  * static = 只在本文件可见，外部无法窜改。
  * ======================================================================== */
 static bool pressed_matrix[ROW_NUM][COL_NUM];   /* 6×17，102 个 bool */
+static bool s_fn_action_since_press;
+
+typedef enum {
+    SMARTKB_ACTION_NONE = 0,
+    SMARTKB_ACTION_RGB_OFF,
+    SMARTKB_ACTION_RGB_LAYER,
+    SMARTKB_ACTION_RGB_BREATH,
+    SMARTKB_ACTION_MACRO_1,
+    SMARTKB_ACTION_MACRO_2,
+} smartkb_action_t;
+
+typedef struct {
+    uint8_t row;
+    uint8_t col;
+    smartkb_key_t key;
+    smartkb_action_t action;
+} fn_binding_t;
+
+static const fn_binding_t s_fn_bindings[] = {
+    {5, 14, {KC_HOME, 0}, SMARTKB_ACTION_NONE},
+    {5, 15, {KC_PAGEDOWN, 0}, SMARTKB_ACTION_NONE},
+    {5, 16, {KC_END, 0}, SMARTKB_ACTION_NONE},
+    {4, 14, {KC_PAGEUP, 0}, SMARTKB_ACTION_NONE},
+    {1, 1, {KC_NO, 0}, SMARTKB_ACTION_RGB_OFF},
+    {1, 2, {KC_NO, 0}, SMARTKB_ACTION_RGB_LAYER},
+    {1, 3, {KC_NO, 0}, SMARTKB_ACTION_RGB_BREATH},
+    {1, 9, {KC_NO, 0}, SMARTKB_ACTION_MACRO_1},
+    {1, 10, {KC_NO, 0}, SMARTKB_ACTION_MACRO_2},
+};
+
+static bool fn_layer_active(void)
+{
+    for (uint8_t row = 0; row < ROW_NUM; row++) {
+        for (uint8_t col = 0; col < COL_NUM; col++) {
+            if (!pressed_matrix[row][col]) {
+                continue;
+            }
+
+            if (keymap_get(row, col).keycode == KC_FN) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+static const fn_binding_t *find_fn_binding(uint8_t row, uint8_t col)
+{
+    for (uint8_t i = 0; i < sizeof(s_fn_bindings) / sizeof(s_fn_bindings[0]); i++) {
+        if (s_fn_bindings[i].row == row && s_fn_bindings[i].col == col) {
+            return &s_fn_bindings[i];
+        }
+    }
+
+    return NULL;
+}
+
+static smartkb_key_t effective_key_for_position(uint8_t row, uint8_t col)
+{
+    smartkb_key_t key = keymap_get(row, col);
+
+    if (!fn_layer_active() || key.keycode == KC_FN) {
+        return key;
+    }
+
+    const fn_binding_t *binding = find_fn_binding(row, col);
+    if (binding != NULL) {
+        return binding->key;
+    }
+
+    return key;
+}
+
+static void send_rgb_feedback(stSchedCtxTdf *ctx, smartkb_action_t action)
+{
+    if (ctx == NULL || ctx->qhRgbCommand == NULL) {
+        return;
+    }
+
+    rgb_command_t cmd;
+    switch (action) {
+    case SMARTKB_ACTION_RGB_OFF:
+        cmd = rgb_make_off();
+        break;
+    case SMARTKB_ACTION_RGB_LAYER:
+        cmd = rgb_make_solid(rgb_make_color(0, 0, 255), RGB_DEFAULT_BRIGHTNESS);
+        break;
+    case SMARTKB_ACTION_RGB_BREATH:
+        cmd = rgb_make_breath(rgb_make_color(0, 255, 80),
+                              RGB_DEFAULT_BRIGHTNESS,
+                              RGB_DEFAULT_EFFECT_PERIOD_MS,
+                              0);
+        break;
+    default:
+        return;
+    }
+
+    (void)rgb_send_command(ctx->qhRgbCommand, &cmd, 0);
+}
+
+static void run_fn_action(stSchedCtxTdf *ctx, smartkb_action_t action)
+{
+    switch (action) {
+    case SMARTKB_ACTION_RGB_OFF:
+    case SMARTKB_ACTION_RGB_LAYER:
+    case SMARTKB_ACTION_RGB_BREATH:
+        send_rgb_feedback(ctx, action);
+        s_fn_action_since_press = true;
+        break;
+    case SMARTKB_ACTION_MACRO_1:
+    case SMARTKB_ACTION_MACRO_2:
+        ESP_LOGI(TAG, "macro action %d reserved", (int)action);
+        break;
+    default:
+        break;
+    }
+}
+
+static void set_fn_layer_rgb(stSchedCtxTdf *ctx, bool active)
+{
+    if (ctx == NULL || ctx->qhRgbCommand == NULL) {
+        return;
+    }
+
+    if (active) {
+        s_fn_action_since_press = false;
+    } else if (s_fn_action_since_press) {
+        return;
+    }
+
+    rgb_command_t cmd = active
+        ? rgb_make_solid(rgb_make_color(0, 0, 255), RGB_DEFAULT_BRIGHTNESS)
+        : rgb_make_off();
+    (void)rgb_send_command(ctx->qhRgbCommand, &cmd, 0);
+}
 
 /* ========================================================================
  * build_hid_report — 把 pressed_matrix 翻译成 USB HID 报告
@@ -63,7 +200,7 @@ static void build_hid_report(uint8_t *modifier, uint8_t keycode[6])
             }
 
             /* 查键映射表：物理坐标 → {HID Usage ID, 修饰键位} */
-            smartkb_key_t key = keymap_get(row, col);
+            smartkb_key_t key = effective_key_for_position(row, col);
 
             /* 修饰键用 |= 叠加——不能直接用 =，否则后扫到的会把前面的覆盖 */
             *modifier |= key.modifier;
@@ -128,7 +265,19 @@ void task_hid(void *pvParameters)
         pressed_matrix[event.row][event.col] = event.pressed;
 
         /* 查键映射，获取可读键名（调试日志用） */
-        smartkb_key_t key = keymap_get(event.row, event.col);
+        smartkb_key_t physical_key = keymap_get(event.row, event.col);
+        smartkb_key_t key = effective_key_for_position(event.row, event.col);
+
+        if (physical_key.keycode == KC_FN) {
+            set_fn_layer_rgb(ctx, event.pressed);
+        }
+
+        if (event.pressed && fn_layer_active()) {
+            const fn_binding_t *binding = find_fn_binding(event.row, event.col);
+            if (binding != NULL && binding->action != SMARTKB_ACTION_NONE) {
+                run_fn_action(ctx, binding->action);
+            }
+        }
 
         /* ---- 调试日志：Proteus 仿真时队友在 Virtual Terminal 上看 UART0 输出 ---- */
         ESP_LOGI(TAG, "[event] row=%u col=%u → %s \"%s\" (HID=0x%02X) modifier=0x%02X",
