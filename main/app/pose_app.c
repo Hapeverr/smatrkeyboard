@@ -18,7 +18,8 @@
  *       ① pose_read_all(&raw)         → 读 MPU6050 6 轴原始数据
  *       ② pose_from_raw(&raw)         → 用 atan2f 算出 pitch/roll（度）
  *       ③ xQueueSend(qhPoseDisplay)   → 发给 display 任务
- *       ④ vTaskDelay(50ms)            → 等 50ms，下一轮
+ *       ④ 异常检测 → buzzer_send_cmd  → 倾斜超 30° 触发蜂鸣器（带 3s 冷却）
+ *       ⑤ vTaskDelay(50ms)            → 等 50ms，下一轮
  *   }
  *
  * ============================================================================
@@ -34,9 +35,11 @@
  *     - 直接操作 MPU6050 寄存器 → 交给 pose_device.c
  *     - 创建队列                → 交给 scheduler.c
  *     - 在 OLED 上显示角度       → 交给 display_app.c
+ *     - 蜂鸣器实际发声           → 交给 buzzer_app.c（本文件只发命令）
  */
 
 #include "pose_app.h"
+#include "buzzer_app.h"
 
 #include <math.h>    /* atan2f, sqrtf */
 
@@ -48,6 +51,27 @@ static const char *TAG = "pose";
 
 /* ---- 弧度转度数：180 / π ≈ 57.2957795 ---- */
 #define POSE_RAD_TO_DEG    57.2957795f
+
+/* ---- 姿态异常阈值：绝对值超过此度数即告警 ---- */
+#define POSE_WARNING_DEG   30.0f
+
+/**
+ * @brief  判断姿态是否异常（倾斜超过 30 度）
+ *
+ * @param pose  计算好的姿态角度
+ * @return      true = 歪太厉害了，告警；false = 正常
+ */
+static bool pose_is_abnormal(const pose_data_t *pose)
+{
+    if (pose == NULL) {
+        return false;
+    }
+
+    return pose->pitch > POSE_WARNING_DEG ||
+           pose->pitch < -POSE_WARNING_DEG ||
+           pose->roll > POSE_WARNING_DEG ||
+           pose->roll < -POSE_WARNING_DEG;
+}
 
 /**
  * @brief  从 MPU6050 原始数据计算姿态角度
@@ -96,7 +120,7 @@ static pose_data_t pose_from_raw(const pose_raw_data_t *raw)
  * @brief  姿态传感器 FreeRTOS 任务入口
  *
  * 由 scheduler 的 xTaskCreate() 创建，传入参数是 stSchedCtxTdf*，
- * 里面包含了所有队列句柄（本任务只用到 qhPoseDisplay）。
+ * 里面包含了所有队列句柄（本任务用到 qhPoseDisplay 和 qhBuzzerCommand）。
  *
  * 调度配置（在 task_table.c 中）：
  *   - 栈大小：4096 字节
@@ -114,6 +138,10 @@ void task_pose(void *pvParameters)
      */
     stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
     pose_raw_data_t raw;      /* 栈上分配，每轮循环复用 */
+
+    /* 蜂鸣器冷却计数器：发完命令后倒计数，避免每 50ms 重复触发
+     * 60 轮 × 50ms = 3000ms = 3 秒冷却 */
+    static uint8_t buzzer_cooldown = 0;
 
     ESP_LOGI(TAG, "task running");
 
@@ -135,10 +163,29 @@ void task_pose(void *pvParameters)
              *   错过下一帧传感器数据。丢弃旧数据、继续采集新数据
              *   比卡住等 display 更重要。
              */
-            if (xQueueSend(ctx->qhPoseDisplay, &pose, 0) != pdPASS) {
+            if (xQueueSend(ctx->qhPoseDisplay, &pose, 0) != pdPASS)
+            {
                 ESP_LOGW(TAG, "pose display queue full");
             }
-        } else {
+
+            /* ---- ④ 姿态异常 → 蜂鸣器告警 ----
+             *
+             * buzzer_cooldown 是冷却计数器，只在冷却归零时才发新命令。
+             * 避免每 50ms 重复触发，给蜂鸣器足够的执行时间。
+             *
+             * buzzer_make_beep(500)：1000Hz + 50% 音量 + 500ms 单次"嘀"声。
+             * 冷却 = 60 轮 × 50ms = 3000ms，留给 task_buzzer 充分执行完毕。
+             */
+            if (buzzer_cooldown > 0) {
+                buzzer_cooldown--;
+            } else if (pose_is_abnormal(&pose)) {
+                buzzer_command_t cmd = buzzer_make_beep(500);
+                (void)buzzer_send_command(ctx->qhBuzzerCommand, &cmd, 0);
+                buzzer_cooldown = 60;
+            }
+        } 
+        else 
+        {
             /* ---- ④ 读失败：打日志，继续下一轮 ---- */
             ESP_LOGW(TAG, "read failed: %s", esp_err_to_name(ret));
         }
