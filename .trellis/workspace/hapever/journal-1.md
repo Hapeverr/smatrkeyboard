@@ -704,3 +704,36 @@ Implemented the local custom-keyboard closure: Fn action layer with macro extens
 ### Next Steps
 
 - None - task complete
+
+
+## Session 19: 学习任务间通信方式 + pose 蜂鸣器告警实战
+
+**Date**: 2026-06-18
+**Task**: 学习任务间通信方式 + pose 蜂鸣器告警实战
+**Branch**: `master`
+
+### Summary
+
+系统学习 SmartKB 全部 8 个 task 间的 7 条队列通信模式：keyboard 扇出、pose 单发、display drain 多队列消费、hid 阻塞消费+命令生产、stats 同步读。在此基础上实战：pose_app 新增倾斜异常检测 + 蜂鸣器告警，带 3 秒冷却机制，盘活原来无人使用的 buzzer 队列。idf.py build 零错误通过。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4aab274` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
