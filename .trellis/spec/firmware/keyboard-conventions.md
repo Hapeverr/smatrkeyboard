@@ -62,6 +62,8 @@ ctx->qhKeyboardHid;
 ctx->qhKeyboardStats;
 ctx->qhKeyboardDisplay;
 ctx->qhRgbCommand;
+ctx->qhAiTranslate;       // ai_request_t — translation requests
+ctx->qhCfgCommand;        // cfg_command_t — NVS config writes
 ```
 
 ---
@@ -142,6 +144,45 @@ wear to a high-frequency path.
   budget after formatting/truncation.
 - Verify Fn action bindings either emit a HID key or run a local action, not an
   unintended base-layer key.
+
+---
+
+## 8. Translation Mode (Fn+T / Fn+C)
+
+> Trigger: Fn+T 进入键盘翻译模式，Fn+C 一键剪贴板翻译。
+
+### Fn Action Bindings
+
+```c
+// fn_actions.c — 回调表
+{KC_FN, KC_T, fn_action_translate_mode},     // 进入/退出翻译模式
+{KC_FN, KC_C, fn_action_clipboard_translate}, // 一键剪贴板翻译
+```
+
+### 翻译模式状态机
+
+```
+IDLE →[Fn+T]→ CAPTURING →[Enter]→ SUBMITTED → ai_translate() → IDLE
+                 ↑ [Esc] → IDLE (丢缓冲区)
+```
+
+- **CAPTURING 模式**：按键不进 HID，写入 256 字节本地缓冲区
+- **Fn 层动作不被捕获**：RGB 控制、Fn+T 自身等正常通过
+- **OLED**：翻译模式专占 lines 5-7，display_app 跳过这些行
+
+### 新 Context 队列
+
+```c
+ctx->qhAiTranslate;       // ai_request_t {text[512], caller}
+ctx->qhCfgCommand;        // cfg_command_t {nvs_key, nvs_value}
+```
+
+### HID 打字输出
+
+翻译结果通过 `hid_type_string()` 逐字输出：
+- ASCII → HID Usage ID 映射（US English 布局）
+- 每个字符：key-down → 15ms delay → key-up → 15ms delay
+- 非 ASCII 跳过，全量结果走 CDC `AI:<text>` 备用通道
 
 ---
 

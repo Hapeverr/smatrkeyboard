@@ -1,0 +1,196 @@
+# CDC Protocol Layer Conventions
+
+> SmartKB USB CDC serial protocol for PC App ↔ ESP32 real-time communication.
+
+---
+
+## 1. Scope / Trigger
+
+Use this spec before editing:
+
+- `components/cdc/`
+- `main/app/cdc_app.*`
+- `main/app/cfg_app.*`
+- Any code that sends/receives CDC commands
+- PC App serial communication code
+
+---
+
+## 2. Signatures
+
+### CDC Device Layer (`components/cdc/include/cdc_device.h`)
+
+```c
+void cdc_init(void);
+int  cdc_read_bytes(uint8_t *buf, int max_len);
+void cdc_write_string(const char *str);
+bool cdc_is_connected(void);
+void cdc_notify_clip_sent(void);
+int  cdc_clip_elapsed_ms(void);
+```
+
+### CDC App Task (`main/app/cdc_app.h`)
+
+```c
+void task_cdc(void *ctx);
+void cdc_app_send_clip(stSchedCtxTdf *ctx);
+```
+
+### CFG App Task (`main/app/cfg_app.h`)
+
+```c
+void task_cfg(void *ctx);
+```
+
+### Protocol Format
+
+```
+CMD[:payload]\n
+```
+
+- `CMD`: uppercase ASCII, command identifier
+- `payload`: optional, command-dependent
+- `\n`: line terminator
+- Max line: 512 bytes (line buffer)
+- Unknown command response: `ERR:unknown:CMD\n`
+
+---
+
+## 3. Contracts
+
+### Command Table
+
+| Direction | Command | Payload | Route |
+|-----------|---------|---------|-------|
+| ESP32→PC | `CLIP` | — | PC reads clipboard |
+| PC→ESP32 | `OK:<text>` | Clipboard content | → qhAiTranslate |
+| PC→ESP32 | `EMPTY` | — | OLED "CB:empt" |
+| PC→ESP32 | `ERR:<reason>` | Error description | OLED |
+| PC→ESP32 | `RGB:r,g,b` | 0-255 per channel | → qhRgbCommand |
+| PC→ESP32 | `RGB:effect:solid\|breath\|blink\|off` | Effect name | → qhRgbCommand |
+| PC→ESP32 | `RGB:bright:0~10` | Brightness level | → qhRgbCommand |
+| PC→ESP32 | `CFG:key:sk-xxx` | API Key | → qhCfgCommand |
+| PC→ESP32 | `CFG:endpoint:https://...` | API endpoint URL | → qhCfgCommand |
+| ESP32→PC | `ERR:unknown:CMD` | Unknown command | PC App log |
+
+### Routing Architecture
+
+```
+TinyUSB CDC (hardware)
+      ↓ tud_cdc_read()
+cdc_device.c  (device layer — 无 FreeRTOS)
+      ↑ cdc_read_bytes() / cdc_write_string()
+cdc_app.c     (app task — 行解析 + 命令路由)
+      ├── RGB:*  → ctx->qhRgbCommand
+      ├── CFG:*  → ctx->qhCfgCommand
+      ├── OK:*   → ctx->qhAiTranslate
+      └── 超时   → ctx->qhWifiDisplay ("PC:Off")
+```
+
+### Task / Queue Registration
+
+```c
+// task_table.c
+{ TASK_IDX_CDC, task_cdc, "cdc", CDC_STACK, CDC_PRIO },
+{ TASK_IDX_CFG, task_cfg, "cfg", CFG_STACK, CFG_PRIO },
+
+// queue_table.c
+{ SchedQueueCfgCommand, CFG_COMMAND_QSIZE, sizeof(cfg_command_t) },
+
+// scheduler.c queueSlots[]
+[SchedQueueCfgCommand] = &s_stCtx.qhCfgCommand,
+```
+
+### CFG NVS Contract
+
+- Partition: `"smartkb"`
+- Keys: `"api_key"`, `"api_endpoint"`
+- On write success: reply `CFG:ok\n`
+- On write failure: reply `CFG:err:reason\n`
+
+---
+
+## 4. Validation & Error Matrix
+
+| Condition | Behavior |
+|-----------|----------|
+| `tud_cdc_read()` returns 0 | No data; task sleeps 10ms, keeps polling |
+| Line exceeds 512 bytes | Silent overflow — bytes beyond 512 dropped |
+| Unknown command | Reply `ERR:unknown:CMD\n` over CDC |
+| CLIP sent, no response in 1s | OLED "PC:Off"; clip_pending cleared |
+| CDC disconnected (DTR deasserted) | cdc_is_connected() returns false; keep polling |
+| `qhRgbCommand == NULL` | Drop RGB command; do not crash |
+| `qhCfgCommand == NULL` | Drop CFG command; reply error over CDC |
+| NVS write fails | Reply `CFG:err:<reason>\n`; do not retry |
+
+---
+
+## 5. Good / Base / Bad Cases
+
+Good: CDC app routes commands through existing queues:
+
+```c
+rgb_command_t cmd = rgb_make_solid(rgb_make_color(r, g, b), 255);
+(void)xQueueSend(ctx->qhRgbCommand, &cmd, 0);
+```
+
+Base: CDC device layer reads bytes without FreeRTOS:
+
+```c
+int cdc_read_bytes(uint8_t *buf, int max_len) {
+    if (!g_cdc_ready) return 0;
+    return tud_cdc_read(buf, max_len);
+}
+```
+
+Bad: CDC app directly calls hardware APIs:
+
+```c
+led_strip_set_pixel(strip, 0, r, g, b);  // ❌ route through queue instead
+```
+
+---
+
+## 6. Tests Required
+
+- `idf.py build` zero errors
+- All command routes verified (RGB → qhRgbCommand, CFG → qhCfgCommand)
+- CLIP timeout: 1s no response → OLED status update
+- Unknown command → `ERR:unknown:XXX` response
+- File line counts ≤400
+- Device layer (cdc_device.c): zero FreeRTOS API calls
+- Queue slot count matches across config.h / task_table.c / scheduler.c
+
+---
+
+## 7. Wrong vs Correct
+
+### Wrong: CDC task calls device API directly
+
+```c
+// ❌ app layer should not know about LED strip
+led_strip_set_pixel(...);
+```
+
+### Correct: route through existing command queue
+
+```c
+// ✅ reuse existing RGB command path
+rgb_command_t cmd = {...};
+xQueueSend(ctx->qhRgbCommand, &cmd, 0);
+```
+
+### Wrong: no timeout for CLIP command
+
+```c
+// ❌ hangs forever if PC App is not running
+while (!response_received) { vTaskDelay(10); }
+```
+
+### Correct: bounded wait with fallback
+
+```c
+// ✅ 1 second timeout, then OLED fallback
+cdc_notify_clip_sent();
+while (cdc_clip_elapsed_ms() < 1000 && !clip_done) { vTaskDelay(10); }
+```
