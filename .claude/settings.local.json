@@ -1,9 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Skill(trellis-brainstorm)",
-      "mcp__MiniMax__understand_image",
-      "mcp__MiniMax__web_search"
-    ]
-  }
-}
