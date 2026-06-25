@@ -1,0 +1,388 @@
+"""
+SmartKB PC App — 桌面控制面板
+─────────────────────────────
+系统托盘常驻，自动检测 ESP32 插入/拔出。
+提供本地 Web 配置页：API Key、RGB 灯光、设备状态。
+通过 USB CDC 串口与 ESP32 通信，协议 CMD[:payload]\\n。
+
+启动方式：
+    python main.py              # 直接运行
+    pyinstaller --onefile main.py  # 打包为 exe
+
+依赖：pip install -r requirements.txt
+"""
+
+import os
+import sys
+import time
+import json
+import queue
+import logging
+import threading
+from pathlib import Path
+
+# Log to file for debugging (pythonw has no console)
+LOG_FILE = Path(__file__).parent / "smartkb.log"
+logging.basicConfig(
+    filename=str(LOG_FILE),
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s"
+)
+logger = logging.getLogger("smartkb")
+
+import serial
+import serial.tools.list_ports
+import pyperclip
+from PIL import Image, ImageDraw
+import pystray
+
+import uvicorn
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
+
+# PyInstaller compatibility: find static files in dev or packaged mode
+if getattr(sys, 'frozen', False):
+    BASE_DIR = Path(sys._MEIPASS)
+else:
+    BASE_DIR = Path(__file__).parent
+
+# ── Constants ──────────────────────────────────────────────
+ESP_VID = 0x303A
+ESP_PID = 0x4002
+BAUDRATE = 115200
+WEB_PORT = 8520
+SCAN_INTERVAL = 1.0      # COM port scan interval (seconds)
+READ_TIMEOUT = 0.1        # serial read timeout
+LINE_BUF_MAX = 512        # max bytes per line
+
+# ── Globals ────────────────────────────────────────────────
+g_serial: serial.Serial | None = None
+g_serial_lock = threading.Lock()
+g_write_queue: queue.Queue = queue.Queue()
+g_connected = False
+g_port_name = ""
+g_last_wifi_status = "--"
+g_app: FastAPI | None = None  # set after FastAPI init
+g_tray = None  # pystray.Icon, set after tray setup
+
+
+# ═══════════════════════════════════════════════════════════
+# Serial Monitor Thread
+# ═══════════════════════════════════════════════════════════
+
+def find_esp32_port() -> str | None:
+    """Scan COM ports for ESP32 by VID:PID match."""
+    for port in serial.tools.list_ports.comports():
+        if port.vid == ESP_VID and port.pid == ESP_PID:
+            return port.device
+    return None
+
+
+def serial_monitor_loop():
+    """Background thread: find ESP32, connect, process CDC protocol."""
+    global g_serial, g_connected, g_port_name, g_last_wifi_status
+
+    line_buf = bytearray()
+
+    while True:
+        # ── Not connected: scan for ESP32 ──
+        if g_serial is None or not g_serial.is_open:
+            port = find_esp32_port()
+            if port:
+                try:
+                    g_serial = serial.Serial(port, BAUDRATE, timeout=READ_TIMEOUT)
+                    g_connected = True
+                    g_port_name = port
+                    line_buf.clear()
+                    print(f"[SmartKB] 已连接 {port}")
+                except Exception as e:
+                    print(f"[SmartKB] 连接失败 {port}: {e}")
+                    g_serial = None
+                    g_connected = False
+            else:
+                g_connected = False
+                g_port_name = ""
+            time.sleep(SCAN_INTERVAL)
+            continue
+
+        # ── Connected: process incoming bytes ──
+        try:
+            # Write any queued outgoing commands
+            try:
+                while True:
+                    cmd = g_write_queue.get_nowait()
+                    g_serial.write(cmd.encode() if isinstance(cmd, str) else cmd)
+            except queue.Empty:
+                pass
+
+            # Read incoming bytes
+            data = g_serial.read(g_serial.in_waiting or 1)
+            if data:
+                for b in data:
+                    if b == ord('\n'):
+                        line = bytes(line_buf).decode('utf-8', errors='replace').strip()
+                        line_buf.clear()
+                        if line:
+                            handle_esp32_message(line)
+                    elif len(line_buf) < LINE_BUF_MAX:
+                        line_buf.append(b)
+                    # else: silently drop overflow bytes
+
+        except (serial.SerialException, OSError):
+            # ESP32 unplugged or port error
+            print(f"[SmartKB] 断开 {g_port_name}")
+            try:
+                g_serial.close()
+            except Exception:
+                pass
+            g_serial = None
+            g_connected = False
+            g_port_name = ""
+            time.sleep(SCAN_INTERVAL)
+
+        time.sleep(0.01)  # 10ms tick
+
+
+def handle_esp32_message(line: str):
+    """Parse and respond to ESP32 CDC commands."""
+    global g_last_wifi_status
+
+    if line == "CLIP":
+        # ESP32 requests clipboard content
+        try:
+            text = pyperclip.paste()
+            if text and text.strip():
+                # Replace newlines with spaces for single-line protocol
+                clean = text.replace('\n', ' ').replace('\r', '')
+                send_to_esp32(f"OK:{clean}")
+            else:
+                send_to_esp32("EMPTY")
+        except Exception:
+            send_to_esp32("ERR:clipboard")
+
+    elif line.startswith("STATE:"):
+        # ESP32 status update: STATE:wifi,ONLINE
+        parts = line.split(":", 1)
+        if len(parts) > 1:
+            g_last_wifi_status = parts[1]
+
+    elif line.startswith("AI:"):
+        # AI translation result — log it, could show in UI later
+        print(f"[SmartKB] AI: {line[3:]}")
+
+    else:
+        # Unknown message from ESP32
+        print(f"[SmartKB] ESP32 →: {line}")
+
+
+def send_to_esp32(cmd: str):
+    """Thread-safe: enqueue a command to send to ESP32."""
+    g_write_queue.put(cmd + "\n")
+
+
+# ═══════════════════════════════════════════════════════════
+# FastAPI Web Server
+# ═══════════════════════════════════════════════════════════
+
+STATIC_DIR = BASE_DIR / "static"
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="SmartKB Control Panel", docs_url=None, redoc_url=None)
+
+    @app.get("/")
+    async def index():
+        return FileResponse(STATIC_DIR / "index.html")
+
+    @app.get("/api/status")
+    async def api_status():
+        """Return ESP32 connection and WiFi status."""
+        return {
+            "connected": g_connected,
+            "port": g_port_name,
+            "wifi": g_last_wifi_status,
+        }
+
+    @app.post("/api/rgb")
+    async def api_rgb(request: Request):
+        """Send RGB color to ESP32: {"r":255,"g":128,"b":0}"""
+        try:
+            data = await request.json()
+            r = int(data.get("r", 255))
+            g = int(data.get("g", 255))
+            b = int(data.get("b", 255))
+            send_to_esp32(f"RGB:{r},{g},{b}")
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    @app.post("/api/rgb/effect")
+    async def api_rgb_effect(request: Request):
+        """Set RGB effect: {"effect":"solid|breath|blink|off"}"""
+        try:
+            data = await request.json()
+            effect = data.get("effect", "solid")
+            valid = {"solid", "breath", "blink", "off"}
+            if effect not in valid:
+                return JSONResponse({"ok": False, "error": "invalid effect"}, 400)
+            send_to_esp32(f"RGB:effect:{effect}")
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    @app.post("/api/rgb/brightness")
+    async def api_rgb_brightness(request: Request):
+        """Set RGB brightness: {"value":0-10}"""
+        try:
+            data = await request.json()
+            val = int(data.get("value", 10))
+            val = max(0, min(10, val))
+            send_to_esp32(f"RGB:bright:{val}")
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    @app.post("/api/config")
+    async def api_config(request: Request):
+        """Send config to ESP32: {"type":"key|endpoint","value":"..."}"""
+        try:
+            data = await request.json()
+            cfg_type = data.get("type", "")
+            value = data.get("value", "")
+            if cfg_type == "key":
+                send_to_esp32(f"CFG:key:{value}")
+            elif cfg_type == "endpoint":
+                send_to_esp32(f"CFG:endpoint:{value}")
+            else:
+                return JSONResponse({"ok": False, "error": "unknown type"}, 400)
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    @app.post("/api/quit")
+    async def api_quit():
+        """Shut down the entire PC App (tray + web server)."""
+        def _stop():
+            time.sleep(0.5)  # let the response go out first
+            if g_tray:
+                g_tray.stop()
+            os._exit(0)
+        threading.Thread(target=_stop, daemon=True).start()
+        return {"ok": True, "message": "SmartKB is shutting down..."}
+
+    return app
+
+
+def run_web_server():
+    """Thread target: start uvicorn. Retries on port-in-use."""
+    global g_app
+    logger.info("Web server thread starting...")
+    try:
+        g_app = create_app()
+    except Exception as e:
+        logger.error(f"Failed to create FastAPI app: {e}", exc_info=True)
+        return
+
+    import asyncio
+    for attempt in range(15):
+        try:
+            logger.info(f"Binding to port {WEB_PORT} (attempt {attempt+1})...")
+            config = uvicorn.Config(g_app, host="127.0.0.1", port=WEB_PORT,
+                                    log_level="info", log_config=None)
+            server = uvicorn.Server(config)
+            server.run()
+            break
+        except (OSError, asyncio.TimeoutError) as e:
+            logger.warning(f"Port busy, retry {attempt+1}/15: {e}")
+            time.sleep(1)
+        except Exception as e:
+            logger.error(f"Web server fatal error: {e}", exc_info=True)
+            break
+
+
+# ═══════════════════════════════════════════════════════════
+# System Tray
+# ═══════════════════════════════════════════════════════════
+
+def create_tray_icon():
+    """Generate a simple keyboard icon for the system tray."""
+    img = Image.new("RGB", (64, 64), (26, 26, 46))
+    draw = ImageDraw.Draw(img)
+    # Keyboard body
+    draw.rounded_rectangle([4, 10, 60, 54], radius=6, fill=(0, 212, 255))
+    # Key rows
+    for row_y in range(18, 47, 10):
+        for col_x in range(10, 55, 8):
+            draw.rounded_rectangle([col_x, row_y, col_x + 6, row_y + 6],
+                                   radius=1, fill=(26, 26, 46))
+    return img
+
+
+def open_settings():
+    """Open the web config page in default browser."""
+    import webbrowser
+    try:
+        webbrowser.open(f"http://127.0.0.1:{WEB_PORT}")
+    except Exception:
+        os.startfile(f"http://127.0.0.1:{WEB_PORT}")  # Windows fallback
+
+
+def quit_app(tray_icon):
+    """Stop the tray icon and exit."""
+    tray_icon.stop()
+    os._exit(0)
+
+
+def setup_tray():
+    """Create and return the tray icon (blocking run in main thread)."""
+    icon = create_tray_icon()
+
+    menu = pystray.Menu(
+        pystray.MenuItem("⚙️ 设置", lambda: open_settings(), default=True),
+        pystray.MenuItem("📡 状态",
+            pystray.Menu(
+                pystray.MenuItem(
+                    lambda icon: f"ESP32: {'已连接 ' + g_port_name if g_connected else '未连接'}",
+                    None, enabled=False),
+                pystray.MenuItem(
+                    lambda icon: f"WiFi: {g_last_wifi_status}",
+                    None, enabled=False),
+            )),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem("❌ 退出", quit_app),
+    )
+
+    global g_tray
+    g_tray = pystray.Icon("smartkb", icon, "SmartKB", menu)
+    return g_tray
+
+
+# ═══════════════════════════════════════════════════════════
+# Entry Point
+# ═══════════════════════════════════════════════════════════
+
+def main():
+    logger.info("=" * 40)
+    logger.info("SmartKB PC App starting...")
+    logger.info(f"Web panel: http://127.0.0.1:{WEB_PORT}")
+    logger.info("=" * 40)
+
+    # Start serial monitor in background
+    serial_thread = threading.Thread(target=serial_monitor_loop, daemon=True)
+    serial_thread.start()
+    logger.info("Serial monitor thread started")
+
+    # Start web server in background
+    web_thread = threading.Thread(target=run_web_server, daemon=True)
+    web_thread.start()
+    logger.info("Web server thread started")
+
+    # System tray (blocking — runs in main thread)
+    tray = setup_tray()
+    logger.info("System tray ready, entering main loop")
+    tray.run()
+
+
+if __name__ == "__main__":
+    main()

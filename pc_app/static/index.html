@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartKB 控制面板</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#1a1a2e;color:#e0e0e0;min-height:100vh;padding:20px}
+h1{text-align:center;color:#00d4ff;margin-bottom:8px;font-size:1.4em}
+.subtitle{text-align:center;color:#888;margin-bottom:24px;font-size:0.85em}
+.card{background:#16213e;border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 2px 12px rgba(0,0,0,0.3)}
+.card h2{color:#00d4ff;font-size:1.1em;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.card h2 .icon{font-size:1.2em}
+.input-group{margin-bottom:12px}
+.input-group label{display:block;color:#aaa;font-size:0.85em;margin-bottom:4px}
+.input-group input{width:100%;padding:10px 12px;background:#0f0f23;border:1px solid #333;border-radius:8px;color:#e0e0e0;font-size:0.9em;outline:none;transition:border-color 0.2s}
+.input-group input:focus{border-color:#00d4ff}
+.btn{background:#00d4ff;color:#1a1a2e;border:none;padding:10px 20px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.9em;transition:opacity 0.2s}
+.btn:hover{opacity:0.85}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.effect-btn{padding:8px 16px;background:#0f0f23;border:1px solid #444;color:#ccc;border-radius:8px;cursor:pointer;font-size:0.85em;transition:all 0.2s}
+.effect-btn.active{background:#00d4ff;color:#1a1a2e;border-color:#00d4ff}
+.effect-btn:hover{border-color:#00d4ff}
+.color-row{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.color-row label{color:#aaa;font-size:0.85em;min-width:20px}
+.color-row input[type=range]{flex:1;accent-color:#00d4ff}
+.color-row .val{color:#00d4ff;font-size:0.85em;min-width:36px;text-align:right}
+.color-preview{width:100%;height:40px;border-radius:8px;margin-bottom:12px;border:1px solid #333}
+.slider-row{margin-bottom:12px}
+.slider-row label{display:block;color:#aaa;font-size:0.85em;margin-bottom:4px}
+.slider-row input[type=range]{width:100%;accent-color:#00d4ff}
+.status-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.status-dot.online{background:#4cff4c;box-shadow:0 0 8px #4cff4c}
+.status-dot.offline{background:#ff4444;box-shadow:0 0 8px #ff4444}
+.status-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0}
+.status-row .label{color:#aaa;font-size:0.9em}
+.status-row .value{font-size:0.95em}
+.toast{position:fixed;top:16px;right:16px;padding:12px 20px;border-radius:8px;font-size:0.9em;opacity:0;transition:opacity 0.3s;z-index:999}
+.toast.show{opacity:1}
+.toast.ok{background:#1b5e20;color:#a5d6a7}
+.toast.err{background:#b71c1c;color:#ef9a9a}
+</style>
+</head>
+<body>
+<h1>⌨️ SmartKB 控制面板</h1>
+<p class="subtitle">AI 翻译键盘 · 配置与管理</p>
+
+<div class="card" id="status-card">
+  <h2><span class="icon">📡</span>设备状态</h2>
+  <div class="status-row">
+    <span class="label">ESP32 连接</span>
+    <span class="value">
+      <span class="status-dot offline" id="esp-dot"></span>
+      <span id="esp-status">未连接</span>
+    </span>
+  </div>
+  <div class="status-row">
+    <span class="label">WiFi 状态</span>
+    <span class="value" id="wifi-status">--</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2><span class="icon">🔑</span>AI 配置</h2>
+  <div class="input-group">
+    <label>API Key</label>
+    <input type="password" id="api-key" placeholder="sk-xxxxxxxxxxxxxxxx">
+  </div>
+  <div class="input-group">
+    <label>API 端点</label>
+    <input type="text" id="api-endpoint" placeholder="https://api.deepseek.com/v1/chat/completions">
+  </div>
+  <button class="btn" onclick="saveConfig()">💾 保存到键盘</button>
+</div>
+
+<div class="card">
+  <h2><span class="icon">💡</span>RGB 灯光</h2>
+  <div class="color-preview" id="color-preview" style="background:rgb(255,255,255)"></div>
+  <div class="color-row"><label>R</label><input type=range min=0 max=255 value=255 id="cr" oninput="updateColor()"><span class=val id="vr">255</span></div>
+  <div class="color-row"><label>G</label><input type=range min=0 max=255 value=255 id="cg" oninput="updateColor()"><span class=val id="vg">255</span></div>
+  <div class="color-row"><label>B</label><input type=range min=0 max=255 value=255 id="cb" oninput="updateColor()"><span class=val id="vb">255</span></div>
+  <button class="btn" onclick="sendColor()" style="margin-bottom:12px">🎨 应用颜色</button>
+  <div class="btn-row" id="effect-btns">
+    <button class="effect-btn active" onclick="setEffect('solid',this)">常亮</button>
+    <button class="effect-btn" onclick="setEffect('breath',this)">呼吸</button>
+    <button class="effect-btn" onclick="setEffect('blink',this)">闪烁</button>
+    <button class="effect-btn" onclick="setEffect('off',this)">关闭</button>
+  </div>
+  <div class="slider-row">
+    <label>亮度: <span id="blabel">10</span>/10</label>
+    <input type=range min=0 max=10 value=10 id="brightness" oninput="document.getElementById('blabel').textContent=this.value">
+  </div>
+  <button class="btn" onclick="sendBrightness()">🔆 应用亮度</button>
+</div>
+
+<div class="card" style="text-align:center">
+  <button class="btn" style="background:#e74c3c;color:#fff" onclick="quitApp()">❌ 退出应用程序</button>
+  <p style="color:#888;font-size:0.75em;margin-top:8px">关闭 Web 面板并停止后台服务</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let currentEffect='solid';
+
+async function api(method,path,body){
+  try{
+    const opts={method,headers:{'Content-Type':'application/json'}};
+    if(body)opts.body=JSON.stringify(body);
+    const r=await fetch(path,opts);
+    return await r.json();
+  }catch(e){return {ok:false,error:e.message}};
+}
+
+function toast(msg,ok){const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+(ok?'ok':'err')+' show';setTimeout(()=>t.className='toast',2000)}
+
+async function saveConfig(){
+  const key=document.getElementById('api-key').value.trim();
+  const ep=document.getElementById('api-endpoint').value.trim();
+  if(!key&&!ep)return toast('请填写 API Key 或端点','err');
+  let ok=true;
+  if(key){const r=await api('POST','/api/config',{type:'key',value:key});ok=ok&&r.ok}
+  if(ep){const r=await api('POST','/api/config',{type:'endpoint',value:ep});ok=ok&&r.ok}
+  toast(ok?'配置已发送到键盘 ✓':'发送失败，请检查连接','ok');
+}
+
+function updateColor(){
+  const r=+document.getElementById('cr').value,g=+document.getElementById('cg').value,b=+document.getElementById('cb').value;
+  document.getElementById('vr').textContent=r;document.getElementById('vg').textContent=g;document.getElementById('vb').textContent=b;
+  document.getElementById('color-preview').style.background=`rgb(${r},${g},${b})`;
+}
+
+async function sendColor(){
+  const r=+document.getElementById('cr').value,g=+document.getElementById('cg').value,b=+document.getElementById('cb').value;
+  const res=await api('POST','/api/rgb',{r,g,b});
+  toast(res.ok?'颜色已发送 ✓':'发送失败','ok');
+}
+
+async function setEffect(e,btn){
+  currentEffect=e;
+  document.querySelectorAll('.effect-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const res=await api('POST','/api/rgb/effect',{effect:e});
+  toast(res.ok?`效果: ${e} ✓`:'发送失败','ok');
+}
+
+async function sendBrightness(){
+  const v=+document.getElementById('brightness').value;
+  const res=await api('POST','/api/rgb/brightness',{value:v});
+  toast(res.ok?`亮度: ${v}/10 ✓`:'发送失败','ok');
+}
+
+async function pollStatus(){
+  const r=await api('GET','/api/status');
+  const dot=document.getElementById('esp-dot'),st=document.getElementById('esp-status');
+  if(r.connected){dot.className='status-dot online';st.textContent='已连接 ('+r.port+')'}
+  else{dot.className='status-dot offline';st.textContent='未连接'}
+  document.getElementById('wifi-status').textContent=r.wifi||'--';
+}
+
+setInterval(pollStatus,2000);
+pollStatus();
+
+async function quitApp(){
+  if(confirm('确定要退出 SmartKB PC App 吗？')){
+    await api('POST','/api/quit');
+    document.body.innerHTML='<div style="text-align:center;padding:60px;color:#00d4ff;font-size:1.2em">SmartKB 已退出<br><small style="color:#888">可以关闭此页面了</small></div>';
+  }
+}
+</script>
+</body>
+</html>
