@@ -17,6 +17,7 @@
 #include "cdc_device.h"
 #include "rgb_app.h"
 #include "cfg_app.h"
+#include "esp_system.h"
 
 static const char *TAG = "cdc";
 
@@ -155,6 +156,26 @@ static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
         strncpy(cfg_cmd.nvs_key, "api_endpoint", sizeof(cfg_cmd.nvs_key) - 1);
         strncpy(cfg_cmd.nvs_value, value, sizeof(cfg_cmd.nvs_value) - 1);
     }
+    /* CFG:wifi:ssid:xxx → NVS key = "wifi_ssid" */
+    else if (strncmp(payload, "wifi:ssid:", 10) == 0) {
+        const char *value = payload + 10;
+        if (value[0] == '\0') {
+            cdc_write_string("CFG:err:empty_value\n");
+            return;
+        }
+        strncpy(cfg_cmd.nvs_key, "wifi_ssid", sizeof(cfg_cmd.nvs_key) - 1);
+        strncpy(cfg_cmd.nvs_value, value, sizeof(cfg_cmd.nvs_value) - 1);
+    }
+    /* CFG:wifi:pwd:xxx → NVS key = "wifi_password" */
+    else if (strncmp(payload, "wifi:pwd:", 9) == 0) {
+        const char *value = payload + 9;
+        if (value[0] == '\0') {
+            cdc_write_string("CFG:err:empty_value\n");
+            return;
+        }
+        strncpy(cfg_cmd.nvs_key, "wifi_password", sizeof(cfg_cmd.nvs_key) - 1);
+        strncpy(cfg_cmd.nvs_value, value, sizeof(cfg_cmd.nvs_value) - 1);
+    }
     else {
         cdc_write_string("CFG:err:unknown_field\n");
         ESP_LOGW(TAG, "unknown CFG field: %s", payload);
@@ -250,6 +271,13 @@ void task_cdc(void *pvParameters)
                 /* CFG: → qhCfgCommand */
                 else if (strncmp(line, "CFG:", 4) == 0) {
                     route_cfg_command(ctx, line + 4);
+                }
+                /* REBOOT → 软重启 */
+                else if (strcmp(line, "REBOOT") == 0) {
+                    ESP_LOGW(TAG, "REBOOT command received, restarting...");
+                    cdc_write_string("BYE\n");
+                    vTaskDelay(pdMS_TO_TICKS(200));
+                    esp_restart();
                 }
                 /* 未知命令 → ERR:unknown:CMD */
                 else {

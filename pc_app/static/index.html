@@ -62,6 +62,19 @@ h1{text-align:center;color:#00d4ff;margin-bottom:8px;font-size:1.4em}
 </div>
 
 <div class="card">
+  <h2><span class="icon">📡</span>WiFi 配置</h2>
+  <div class="input-group">
+    <label>WiFi SSID（路由器名）</label>
+    <input type="text" id="wifi-ssid" placeholder="MyWiFi">
+  </div>
+  <div class="input-group">
+    <label>WiFi 密码</label>
+    <input type="password" id="wifi-pwd" placeholder="输入密码">
+  </div>
+  <button class="btn" onclick="saveWifi()">📶 保存并应用（自动重启）</button>
+</div>
+
+<div class="card">
   <h2><span class="icon">🔑</span>AI 配置</h2>
   <div class="input-group">
     <label>API Key</label>
@@ -114,6 +127,21 @@ async function api(method,path,body){
 }
 
 function toast(msg,ok){const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+(ok?'ok':'err')+' show';setTimeout(()=>t.className='toast',2000)}
+
+async function saveWifi(){
+  const ssid=document.getElementById('wifi-ssid').value.trim();
+  const pwd=document.getElementById('wifi-pwd').value.trim();
+  if(!ssid&&!pwd)return toast('请填写 SSID 或密码','err');
+  let ok=true;
+  if(ssid){const r=await api('POST','/api/wifi',{type:'ssid',value:ssid});ok=ok&&r.ok}
+  if(pwd){const r=await api('POST','/api/wifi',{type:'pwd',value:pwd});ok=ok&&r.ok}
+  if(ok){
+    toast('WiFi 已保存，正在重启键盘...','ok');
+    setTimeout(async ()=>{await api('POST','/api/reboot');},1000);
+  }else{
+    toast('发送失败，请检查连接','err');
+  }
+}
 
 async function saveConfig(){
   const key=document.getElementById('api-key').value.trim();

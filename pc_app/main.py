@@ -243,6 +243,29 @@ def create_app() -> FastAPI:
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
+    @app.post("/api/wifi")
+    async def api_wifi(request: Request):
+        """Send WiFi config to ESP32: {"type":"ssid|pwd","value":"..."}"""
+        try:
+            data = await request.json()
+            cfg_type = data.get("type", "")
+            value = data.get("value", "")
+            if cfg_type == "ssid":
+                send_to_esp32(f"CFG:wifi:ssid:{value}")
+            elif cfg_type == "pwd":
+                send_to_esp32(f"CFG:wifi:pwd:{value}")
+            else:
+                return JSONResponse({"ok": False, "error": "unknown type"}, 400)
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    @app.post("/api/reboot")
+    async def api_reboot():
+        """Send reboot command to ESP32."""
+        send_to_esp32("REBOOT")
+        return {"ok": True, "message": "ESP32 is restarting..."}
+
     @app.post("/api/config")
     async def api_config(request: Request):
         """Send config to ESP32: {"type":"key|endpoint","value":"..."}"""
