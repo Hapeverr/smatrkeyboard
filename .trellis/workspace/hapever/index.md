@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 19
-- **Last Active**: 2026-06-18
+- **Total Sessions**: 20
+- **Last Active**: 2026-06-25
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~739 | Active |
+| `journal-1.md` | ~772 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 20 | 2026-06-25 | GitHub协作环境搭建 + 团队手册编写 | `f2b6821` | `main` |
 | 19 | 2026-06-18 | 学习任务间通信方式 + pose 蜂鸣器告警实战 | `4aab274` | `master` |
 | 18 | 2026-06-18 | Complete local custom keyboard loop | `77983f6`, `6d70edd`, `240d7c0` | `master` |
 | 17 | 2026-06-17 | 学习三个新驱动API — buzzer/wifi/rgb | `4088953` | `master` |

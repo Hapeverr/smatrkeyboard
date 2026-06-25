@@ -737,3 +737,36 @@ Implemented the local custom-keyboard closure: Fn action layer with macro extens
 ### Next Steps
 
 - None - task complete
+
+
+## Session 20: GitHub协作环境搭建 + 团队手册编写
+
+**Date**: 2026-06-25
+**Task**: GitHub协作环境搭建 + 团队手册编写
+**Branch**: `main`
+
+### Summary
+
+创建GitHub私有仓库Hapeverr/smatrkeyboard，修复.gitignore脱管settings.local.json，编写README.md队友手册和docs/OWNER_GUIDE.md管理员手册，推送全部代码。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f2b6821` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
