@@ -76,6 +76,9 @@ ctx->qhWifiDisplay
 - App layer must not call ESP-IDF WiFi APIs directly for base connection state.
 - Future MQTT/HTTP code waits for `wifi_get_state().status ==
   WIFI_DEVICE_ONLINE` or `got_ip == true` before starting cloud traffic.
+- `components/ai_client/` depends on this contract: `ai_translate()` gates all
+  HTTP calls on `wifi_get_state().status == WIFI_DEVICE_ONLINE`.
+- AI HTTP calls must NOT retry when WiFi is offline — return error immediately.
 - OLED portrait text is limited to 8 characters per line. WiFi status strings
   must stay within that width, for example:
   - `WiFi:--`
