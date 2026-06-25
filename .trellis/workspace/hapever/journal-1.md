@@ -770,3 +770,36 @@ Implemented the local custom-keyboard closure: Fn action layer with macro extens
 ### Next Steps
 
 - None - task complete
+
+
+## Session 21: Fn动作回调重构 + RGB颜色/亮度/效果控制
+
+**Date**: 2026-06-25
+**Task**: Fn动作回调重构 + RGB颜色/亮度/效果控制
+**Branch**: `feat-keyboard-optimization`
+
+### Summary
+
+将hid_app.c中smartkb_action_t枚举+switch分发重构为函数指针回调表，新增Fn+4颜色轮换(8色)、Fn+F11/F12亮度10档调节、Fn+8效果循环(solid/blink/breath/off)，新增动作只需写回调+绑定条目。idf.py build零错误通过。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5997e13` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
