@@ -34,6 +34,7 @@ int  cdc_clip_elapsed_ms(void);
 ```c
 void task_cdc(void *ctx);
 void cdc_app_send_clip(stSchedCtxTdf *ctx);
+void cdc_app_send_prompt(stSchedCtxTdf *ctx, uint8_t slot);
 ```
 
 ### CFG App Task (`main/app/cfg_app.h`)
@@ -63,6 +64,7 @@ CMD[:payload]\n
 | Direction | Command | Payload | Route |
 |-----------|---------|---------|-------|
 | ESP32→PC | `CLIP` | — | PC reads clipboard |
+| ESP32→PC | `PROMPT:n` | slot `1..3` | PC App pastes configured VibeCoding prompt |
 | PC→ESP32 | `OK:<text>` | Clipboard content | → qhAiTranslate |
 | PC→ESP32 | `EMPTY` | — | OLED "CB:empt" |
 | PC→ESP32 | `ERR:<reason>` | Error description | OLED |
@@ -124,6 +126,9 @@ cdc_app.c     (app task — 行解析 + 命令路由)
 | Unknown command | Reply `ERR:unknown:CMD\n` over CDC |
 | CLIP sent, no response in 1s | OLED "PC:Off"; clip_pending cleared |
 | CDC disconnected (DTR deasserted) | cdc_is_connected() returns false; keep polling |
+| `cdc_app_send_prompt()` slot outside `1..3` | Log warning; do not send a CDC line |
+| PC App receives `PROMPT:n` with invalid slot | Ignore/log paste failure; do not send Enter |
+| PC App is not running when prompt shortcut is pressed | Firmware sends `PROMPT:n`; no local HID fallback is attempted |
 | `qhRgbCommand == NULL` | Drop RGB command; do not crash |
 | `qhCfgCommand == NULL` | Drop CFG command; reply error over CDC |
 | NVS write fails | Reply `CFG:err:<reason>\n`; do not retry |
@@ -156,6 +161,17 @@ Bad: CDC app directly calls hardware APIs:
 led_strip_set_pixel(strip, 0, r, g, b);  // ❌ route through queue instead
 ```
 
+Good: long or non-ASCII prompt text is owned by the PC App, while firmware
+only sends a compact slot command:
+
+```c
+cdc_app_send_prompt(ctx, 1);  // writes "PROMPT:1\n"
+```
+
+Bad: firmware attempts to type long Chinese prompt text through HID. The
+current HID typing helper is ASCII-oriented, so non-ASCII text must stay on the
+PC App clipboard/paste path.
+
 ---
 
 ## 6. Tests Required
@@ -164,6 +180,8 @@ led_strip_set_pixel(strip, 0, r, g, b);  // ❌ route through queue instead
 - All command routes verified (RGB → qhRgbCommand, CFG → qhCfgCommand)
 - CLIP timeout: 1s no response → OLED status update
 - Unknown command → `ERR:unknown:XXX` response
+- `PROMPT:1`, `PROMPT:2`, `PROMPT:3` emitted by Fn actions; PC App pastes the
+  configured prompt without pressing Enter
 - File line counts ≤400
 - Device layer (cdc_device.c): zero FreeRTOS API calls
 - Queue slot count matches across config.h / task_table.c / scheduler.c
@@ -200,4 +218,16 @@ while (!response_received) { vTaskDelay(10); }
 // ✅ 1 second timeout, then OLED fallback
 cdc_notify_clip_sent();
 while (cdc_clip_elapsed_ms() < 1000 && !clip_done) { vTaskDelay(10); }
+```
+
+### Wrong: store long prompt text in firmware HID macros
+
+```c
+hid_type_string("long UTF-8 prompt text");
+```
+
+### Correct: send a prompt slot request to the PC App
+
+```c
+cdc_app_send_prompt(ctx, 1);
 ```

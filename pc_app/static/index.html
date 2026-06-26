@@ -14,8 +14,10 @@ h1{text-align:center;color:#00d4ff;margin-bottom:8px;font-size:1.4em}
 .card h2 .icon{font-size:1.2em}
 .input-group{margin-bottom:12px}
 .input-group label{display:block;color:#aaa;font-size:0.85em;margin-bottom:4px}
-.input-group input{width:100%;padding:10px 12px;background:#0f0f23;border:1px solid #333;border-radius:8px;color:#e0e0e0;font-size:0.9em;outline:none;transition:border-color 0.2s}
-.input-group input:focus{border-color:#00d4ff}
+.input-group input,.input-group textarea{width:100%;padding:10px 12px;background:#0f0f23;border:1px solid #333;border-radius:8px;color:#e0e0e0;font-size:0.9em;outline:none;transition:border-color 0.2s}
+.input-group textarea{min-height:86px;resize:vertical;line-height:1.5;font-family:'Segoe UI',system-ui,sans-serif}
+.input-group input:focus,.input-group textarea:focus{border-color:#00d4ff}
+.hint{color:#888;font-size:0.75em;line-height:1.5;margin-top:8px}
 .btn{background:#00d4ff;color:#1a1a2e;border:none;padding:10px 20px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.9em;transition:opacity 0.2s}
 .btn:hover{opacity:0.85}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
@@ -88,6 +90,24 @@ h1{text-align:center;color:#00d4ff;margin-bottom:8px;font-size:1.4em}
 </div>
 
 <div class="card">
+  <h2><span class="icon">⌨️</span>VibeCoding 提示词</h2>
+  <div class="input-group">
+    <label>Prompt 1（Fn+9）</label>
+    <textarea id="prompt-1"></textarea>
+  </div>
+  <div class="input-group">
+    <label>Prompt 2（Fn+0）</label>
+    <textarea id="prompt-2"></textarea>
+  </div>
+  <div class="input-group">
+    <label>Prompt 3（Fn+F10）</label>
+    <textarea id="prompt-3"></textarea>
+  </div>
+  <button class="btn" onclick="savePrompts()">💾 保存提示词</button>
+  <p class="hint">按下对应 Fn 快捷键后，PC App 会把提示词粘贴到当前光标位置，不会自动回车。</p>
+</div>
+
+<div class="card">
   <h2><span class="icon">💡</span>RGB 灯光</h2>
   <div class="color-preview" id="color-preview" style="background:rgb(255,255,255)"></div>
   <div class="color-row"><label>R</label><input type=range min=0 max=255 value=255 id="cr" oninput="updateColor()"><span class=val id="vr">255</span></div>
@@ -153,6 +173,25 @@ async function saveConfig(){
   toast(ok?'配置已发送到键盘 ✓':'发送失败，请检查连接','ok');
 }
 
+async function loadPrompts(){
+  const r=await api('GET','/api/prompts');
+  if(!r.prompts)return;
+  for(let i=0;i<3;i++){
+    const el=document.getElementById(`prompt-${i+1}`);
+    if(el)el.value=r.prompts[i]||'';
+  }
+}
+
+async function savePrompts(){
+  const prompts=[
+    document.getElementById('prompt-1').value,
+    document.getElementById('prompt-2').value,
+    document.getElementById('prompt-3').value,
+  ];
+  const r=await api('POST','/api/prompts',{prompts});
+  toast(r.ok?'提示词已保存 ✓':'提示词保存失败',r.ok);
+}
+
 function updateColor(){
   const r=+document.getElementById('cr').value,g=+document.getElementById('cg').value,b=+document.getElementById('cb').value;
   document.getElementById('vr').textContent=r;document.getElementById('vg').textContent=g;document.getElementById('vb').textContent=b;
@@ -189,6 +228,7 @@ async function pollStatus(){
 
 setInterval(pollStatus,2000);
 pollStatus();
+loadPrompts();
 
 async function quitApp(){
   if(confirm('确定要退出 SmartKB PC App 吗？')){

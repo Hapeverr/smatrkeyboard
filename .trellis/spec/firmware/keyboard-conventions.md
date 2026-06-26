@@ -147,7 +147,32 @@ wear to a high-frequency path.
 
 ---
 
-## 8. Translation Mode (Fn+T / Fn+C)
+## 8. VibeCoding Prompt Shortcuts (Fn+9 / Fn+0 / Fn+F10)
+
+> Trigger: competition-stage VibeCoding assist uses three customizable prompt
+> shortcuts. The PC App owns prompt text and persistence; firmware only sends a
+> CDC slot request.
+
+### Fn Action Bindings
+
+```c
+// fn_actions.c — callback table
+{1, 9,  {KC_NO, 0}, fn_action_prompt1},  // Fn+9  -> PROMPT:1
+{1, 10, {KC_NO, 0}, fn_action_prompt2},  // Fn+0  -> PROMPT:2
+{0, 10, {KC_NO, 0}, fn_action_prompt3},  // Fn+F10 -> PROMPT:3
+```
+
+### Contract
+
+- Prompt actions must stay in the existing Fn/action dispatch path.
+- Prompt bindings emit no host HID key (`KC_NO`) and do not auto-press Enter.
+- Firmware sends only `PROMPT:1\n`, `PROMPT:2\n`, or `PROMPT:3\n` through CDC.
+- Long or non-ASCII prompt text belongs in the PC App configuration, not in
+  firmware HID typing code.
+
+---
+
+## 9. Translation Mode (Fn+T / Fn+C)
 
 > Trigger: Fn+T 进入键盘翻译模式，Fn+C 一键剪贴板翻译。
 
@@ -186,7 +211,7 @@ ctx->qhCfgCommand;        // cfg_command_t {nvs_key, nvs_value}
 
 ---
 
-## 7. Wrong vs Correct
+## 10. Wrong vs Correct
 
 ### Wrong: block the scan loop for side-channel feedback
 
@@ -213,4 +238,3 @@ if (key.keycode == KC_FN) {
     continue;
 }
 ```
-

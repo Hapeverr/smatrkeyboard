@@ -143,18 +143,24 @@ static void fn_action_effect_cycle(stSchedCtxTdf *ctx)
     apply_rgb_state(ctx);
 }
 
-/* ---- 宏动作预留 ---- */
+/* ---- VibeCoding prompt shortcuts ---- */
 
-static void fn_action_macro1(stSchedCtxTdf *ctx)
+static void fn_action_prompt1(stSchedCtxTdf *ctx)
 {
-    (void)ctx;
-    ESP_LOGI(TAG, "macro action 1 reserved");
+    cdc_app_send_prompt(ctx, 1);
+    ESP_LOGI(TAG, "Fn+9: VibeCoding prompt 1");
 }
 
-static void fn_action_macro2(stSchedCtxTdf *ctx)
+static void fn_action_prompt2(stSchedCtxTdf *ctx)
 {
-    (void)ctx;
-    ESP_LOGI(TAG, "macro action 2 reserved");
+    cdc_app_send_prompt(ctx, 2);
+    ESP_LOGI(TAG, "Fn+0: VibeCoding prompt 2");
+}
+
+static void fn_action_prompt3(stSchedCtxTdf *ctx)
+{
+    cdc_app_send_prompt(ctx, 3);
+    ESP_LOGI(TAG, "Fn+F10: VibeCoding prompt 3");
 }
 
 /* ---- AI 翻译动作（Fn+C / Fn+T）---- */
@@ -200,9 +206,10 @@ const fn_binding_t fn_bindings[] = {
     {1, 4,  {KC_NO, 0}, fn_action_color_cycle},      /* Fn+4  颜色轮换 */
     {1, 8,  {KC_NO, 0}, fn_action_effect_cycle},     /* Fn+8  效果循环 */
 
-    /* 数字行：宏预留 */
-    {1, 9,  {KC_NO, 0}, fn_action_macro1},
-    {1, 10, {KC_NO, 0}, fn_action_macro2},
+    /* VibeCoding prompt shortcuts */
+    {1, 9,  {KC_NO, 0}, fn_action_prompt1},  /* Fn+9 */
+    {1, 10, {KC_NO, 0}, fn_action_prompt2},  /* Fn+0 */
+    {0, 10, {KC_NO, 0}, fn_action_prompt3},  /* Fn+F10 */
 
     /* 翻译动作 */
     {4, 3,  {KC_NO, 0}, fn_action_clipboard_translate},  /* Fn+C  剪贴板翻译  */

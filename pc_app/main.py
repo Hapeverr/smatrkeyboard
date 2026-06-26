@@ -19,10 +19,13 @@ import json
 import queue
 import logging
 import threading
+import ctypes
 from pathlib import Path
 
 # Log to file for debugging (pythonw has no console)
 LOG_FILE = Path(__file__).parent / "smartkb.log"
+CONFIG_DIR = Path(os.getenv("APPDATA", Path(__file__).parent)) / "SmartKB"
+CONFIG_FILE = CONFIG_DIR / "smartkb_config.json"
 logging.basicConfig(
     filename=str(LOG_FILE),
     level=logging.INFO,
@@ -55,6 +58,16 @@ WEB_PORT = 8520
 SCAN_INTERVAL = 1.0      # COM port scan interval (seconds)
 READ_TIMEOUT = 0.1        # serial read timeout
 LINE_BUF_MAX = 512        # max bytes per line
+PROMPT_SLOT_COUNT = 3
+PASTE_RESTORE_DELAY = 0.8
+
+DEFAULT_PROMPTS = [
+    "先确认当前仓库身份：读取 AGENTS.md、.trellis/tasks 当前任务、.trellis/workspace 最新 journal。\n"
+    "如果当前仓库里确实存在相关 spec、workflow 或交接文档，再补读它们。\n"
+    "最后只采用那些能被当前仓库文件印证的背景信息。",
+    "请 review 当前改动，优先找 bug、行为回归、缺失测试和不符合项目规范的地方。",
+    "请用教学方式解释我选中的这段代码，按执行流程讲清楚关键变量和函数调用。",
+]
 
 # ── Globals ────────────────────────────────────────────────
 g_serial: serial.Serial | None = None
@@ -65,6 +78,107 @@ g_port_name = ""
 g_last_wifi_status = "--"
 g_app: FastAPI | None = None  # set after FastAPI init
 g_tray = None  # pystray.Icon, set after tray setup
+g_prompt_lock = threading.Lock()
+g_prompts = DEFAULT_PROMPTS.copy()
+
+
+def load_config():
+    """Load PC App local config from JSON."""
+    global g_prompts
+
+    if not CONFIG_FILE.exists():
+        return
+
+    try:
+        data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        prompts = data.get("prompts", [])
+        if not isinstance(prompts, list):
+            return
+
+        merged = DEFAULT_PROMPTS.copy()
+        for idx in range(min(PROMPT_SLOT_COUNT, len(prompts))):
+            if isinstance(prompts[idx], str):
+                merged[idx] = prompts[idx]
+
+        with g_prompt_lock:
+            g_prompts = merged
+    except Exception as e:
+        logger.warning(f"Failed to load config: {e}")
+
+
+def save_config():
+    """Persist PC App local config to JSON."""
+    with g_prompt_lock:
+        data = {"prompts": g_prompts.copy()}
+
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    CONFIG_FILE.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
+def get_prompt_slot(slot: int) -> str | None:
+    """Return configured prompt text for a 1-based slot."""
+    if slot < 1 or slot > PROMPT_SLOT_COUNT:
+        return None
+
+    with g_prompt_lock:
+        return g_prompts[slot - 1]
+
+
+def press_ctrl_v():
+    """Simulate Ctrl+V on Windows without adding another dependency."""
+    if os.name != "nt":
+        logger.warning("Prompt paste requested on non-Windows host")
+        return False
+
+    user32 = ctypes.windll.user32
+    vk_control = 0x11
+    vk_v = 0x56
+    keyeventf_keyup = 0x0002
+
+    user32.keybd_event(vk_control, 0, 0, 0)
+    user32.keybd_event(vk_v, 0, 0, 0)
+    user32.keybd_event(vk_v, 0, keyeventf_keyup, 0)
+    user32.keybd_event(vk_control, 0, keyeventf_keyup, 0)
+    return True
+
+
+def restore_clipboard_later(previous: str, inserted: str):
+    """Restore clipboard only if it still contains our inserted prompt."""
+    time.sleep(PASTE_RESTORE_DELAY)
+    try:
+        if pyperclip.paste() == inserted:
+            pyperclip.copy(previous)
+    except Exception as e:
+        logger.warning(f"Failed to restore clipboard: {e}")
+
+
+def paste_prompt_slot(slot: int) -> bool:
+    """Copy a configured prompt slot and paste it into the active window."""
+    prompt = get_prompt_slot(slot)
+    if not prompt:
+        logger.warning(f"Prompt slot {slot} is empty or invalid")
+        return False
+
+    try:
+        previous = pyperclip.paste()
+        pyperclip.copy(prompt)
+        if not press_ctrl_v():
+            if pyperclip.paste() == prompt:
+                pyperclip.copy(previous)
+            return False
+        threading.Thread(
+            target=restore_clipboard_later,
+            args=(previous, prompt),
+            daemon=True,
+        ).start()
+        logger.info(f"Pasted VibeCoding prompt slot {slot}")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to paste prompt slot {slot}: {e}", exc_info=True)
+        return False
 
 
 # ═══════════════════════════════════════════════════════════
@@ -171,6 +285,15 @@ def handle_esp32_message(line: str):
         # AI translation result — log it, could show in UI later
         print(f"[SmartKB] AI: {line[3:]}")
 
+    elif line.startswith("PROMPT:"):
+        try:
+            slot = int(line.split(":", 1)[1])
+        except ValueError:
+            print(f"[SmartKB] invalid prompt command: {line}")
+            return
+        if not paste_prompt_slot(slot):
+            print(f"[SmartKB] prompt slot {slot} paste failed")
+
     else:
         # Unknown message from ESP32
         print(f"[SmartKB] ESP32 →: {line}")
@@ -203,6 +326,34 @@ def create_app() -> FastAPI:
             "port": g_port_name,
             "wifi": g_last_wifi_status,
         }
+
+    @app.get("/api/prompts")
+    async def api_prompts():
+        """Return VibeCoding prompt slots."""
+        with g_prompt_lock:
+            return {"prompts": g_prompts.copy()}
+
+    @app.post("/api/prompts")
+    async def api_save_prompts(request: Request):
+        """Persist VibeCoding prompt slots: {"prompts":[...]}"""
+        try:
+            data = await request.json()
+            prompts = data.get("prompts", [])
+            if not isinstance(prompts, list):
+                return JSONResponse({"ok": False, "error": "invalid prompts"}, 400)
+
+            merged = DEFAULT_PROMPTS.copy()
+            for idx in range(min(PROMPT_SLOT_COUNT, len(prompts))):
+                if isinstance(prompts[idx], str):
+                    merged[idx] = prompts[idx]
+
+            with g_prompt_lock:
+                g_prompts[:] = merged
+            save_config()
+            return {"ok": True}
+        except Exception as e:
+            logger.error(f"Failed to save prompts: {e}", exc_info=True)
+            return {"ok": False, "error": str(e)}
 
     @app.post("/api/rgb")
     async def api_rgb(request: Request):
@@ -390,6 +541,8 @@ def main():
     logger.info("SmartKB PC App starting...")
     logger.info(f"Web panel: http://127.0.0.1:{WEB_PORT}")
     logger.info("=" * 40)
+
+    load_config()
 
     # Start serial monitor in background
     serial_thread = threading.Thread(target=serial_monitor_loop, daemon=True)
