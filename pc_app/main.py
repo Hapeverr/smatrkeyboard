@@ -111,6 +111,11 @@ def save_config():
     with g_prompt_lock:
         data = {"prompts": g_prompts.copy()}
 
+    write_config_data(data)
+
+
+def write_config_data(data: dict):
+    """Persist already-prepared config data to JSON."""
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     CONFIG_FILE.write_text(
         json.dumps(data, ensure_ascii=False, indent=2),
@@ -276,7 +281,7 @@ def handle_esp32_message(line: str):
             send_to_esp32("ERR:clipboard")
 
     elif line.startswith("STATE:"):
-        # ESP32 status update: STATE:wifi,ONLINE
+        # ESP32 status update: STATE:WiFi:OK
         parts = line.split(":", 1)
         if len(parts) > 1:
             g_last_wifi_status = parts[1]
@@ -347,9 +352,9 @@ def create_app() -> FastAPI:
                 if isinstance(prompts[idx], str):
                     merged[idx] = prompts[idx]
 
+            write_config_data({"prompts": merged.copy()})
             with g_prompt_lock:
                 g_prompts[:] = merged
-            save_config()
             return {"ok": True}
         except Exception as e:
             logger.error(f"Failed to save prompts: {e}", exc_info=True)

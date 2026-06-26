@@ -65,6 +65,7 @@ CMD[:payload]\n
 |-----------|---------|---------|-------|
 | ESP32→PC | `CLIP` | — | PC reads clipboard |
 | ESP32→PC | `PROMPT:n` | slot `1..3` | PC App pastes configured VibeCoding prompt |
+| ESP32→PC | `STATE:<status>` | short status text, for example `WiFi:OK` | PC App updates status UI |
 | PC→ESP32 | `OK:<text>` | Clipboard content | → qhAiTranslate |
 | PC→ESP32 | `EMPTY` | — | OLED "CB:empt" |
 | PC→ESP32 | `ERR:<reason>` | Error description | OLED |
@@ -75,6 +76,8 @@ CMD[:payload]\n
 | PC→ESP32 | `CFG:endpoint:https://...` | API endpoint URL | → qhCfgCommand |
 | PC→ESP32 | `CFG:wifi:ssid:<ssid>` | WiFi SSID | → qhCfgCommand, save NVS, auto reboot |
 | PC→ESP32 | `CFG:wifi:pwd:<password>` | WiFi password | → qhCfgCommand, save NVS, auto reboot |
+| PC→ESP32 | `REBOOT` | — | Firmware replies `BYE`, delays briefly, then calls `esp_restart()` |
+| ESP32→PC | `BYE` | — | PC App may log the reboot acknowledgement |
 | ESP32→PC | `ERR:unknown:CMD` | Unknown command | PC App log |
 
 ### Routing Architecture
@@ -134,6 +137,8 @@ cdc_app.c     (app task — 行解析 + 命令路由)
 | NVS write fails | Reply `CFG:err:<reason>\n`; do not retry |
 | WiFi CFG NVS write succeeds | Reply `CFG:ok\n`; short delay; soft reboot |
 | API CFG NVS write succeeds | Reply `CFG:ok\n`; do not reboot |
+| PC App sends `REBOOT` | Reply `BYE\n`; short delay; soft reboot |
+| WiFi status changes | Firmware sends `STATE:<status>\n`; PC App stores the payload as-is |
 
 ---
 

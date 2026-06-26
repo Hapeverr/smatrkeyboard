@@ -25,6 +25,8 @@ static const char *TAG = "cdc";
 #define CDC_TASK_TICK_MS     10     /* 轮询 CDC 的间隔（毫秒）       */
 #define CLIP_TIMEOUT_MS      1000   /* CLIP 超时（毫秒）             */
 
+static volatile bool s_clip_pending;
+
 static void cdc_publish_display(QueueHandle_t qhWifiDisplay,
                                 const char *status_text)
 {
@@ -190,8 +192,9 @@ static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
 void cdc_app_send_clip(stSchedCtxTdf *ctx)
 {
     (void)ctx;
-    cdc_write_string("CLIP\n");
     cdc_notify_clip_sent();
+    s_clip_pending = true;
+    cdc_write_string("CLIP\n");
     ESP_LOGI(TAG, "CLIP sent, waiting for PC response");
 }
 
@@ -217,16 +220,15 @@ void task_cdc(void *pvParameters)
 
     uint8_t line_buf[CDC_LINE_BUF_SIZE];
     int line_pos = 0;
-    bool clip_pending = false;
 
     while (1) {
         /* ── CLIP 超时检查 ── */
-        if (clip_pending) {
+        if (s_clip_pending) {
             uint32_t elapsed = cdc_clip_elapsed_ms();
             if (elapsed >= CLIP_TIMEOUT_MS) {
                 ESP_LOGW(TAG, "CLIP timeout — PC offline");
                 cdc_publish_display(ctx->qhWifiDisplay, "PC:Off");
-                clip_pending = false;
+                s_clip_pending = false;
             }
         }
 
@@ -260,12 +262,13 @@ void task_cdc(void *pvParameters)
                 ESP_LOGI(TAG, "rx: %s", line);
 
                 /* ── CLIP 响应（OK: / EMPTY / ERR:）── */
-                if (clip_pending &&
+                if (s_clip_pending &&
                     (strncmp(line, "OK:", 3) == 0 ||
                      strncmp(line, "EMPTY", 5) == 0 ||
                      strncmp(line, "ERR:", 4) == 0)) {
-                    clip_pending = false;
+                    s_clip_pending = false;
                     process_clip_response(ctx, line);
+                    continue;
                 }
 
                 /* ── 命令路由 ── */
