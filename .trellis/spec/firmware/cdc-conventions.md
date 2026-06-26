@@ -71,6 +71,8 @@ CMD[:payload]\n
 | PC→ESP32 | `RGB:bright:0~10` | Brightness level | → qhRgbCommand |
 | PC→ESP32 | `CFG:key:sk-xxx` | API Key | → qhCfgCommand |
 | PC→ESP32 | `CFG:endpoint:https://...` | API endpoint URL | → qhCfgCommand |
+| PC→ESP32 | `CFG:wifi:ssid:<ssid>` | WiFi SSID | → qhCfgCommand, save NVS, auto reboot |
+| PC→ESP32 | `CFG:wifi:pwd:<password>` | WiFi password | → qhCfgCommand, save NVS, auto reboot |
 | ESP32→PC | `ERR:unknown:CMD` | Unknown command | PC App log |
 
 ### Routing Architecture
@@ -104,9 +106,12 @@ cdc_app.c     (app task — 行解析 + 命令路由)
 ### CFG NVS Contract
 
 - Partition: `"smartkb"`
-- Keys: `"api_key"`, `"api_endpoint"`
+- Keys: `"api_key"`, `"api_endpoint"`, `"wifi_ssid"`, `"wifi_password"`
 - On write success: reply `CFG:ok\n`
 - On write failure: reply `CFG:err:reason\n`
+- On successful `wifi_ssid` or `wifi_password` writes: reply `CFG:ok\n`, wait
+  briefly for the CDC response to transmit, then call `esp_restart()` so the
+  WiFi driver reads the new NVS credentials during boot.
 
 ---
 
@@ -122,6 +127,8 @@ cdc_app.c     (app task — 行解析 + 命令路由)
 | `qhRgbCommand == NULL` | Drop RGB command; do not crash |
 | `qhCfgCommand == NULL` | Drop CFG command; reply error over CDC |
 | NVS write fails | Reply `CFG:err:<reason>\n`; do not retry |
+| WiFi CFG NVS write succeeds | Reply `CFG:ok\n`; short delay; soft reboot |
+| API CFG NVS write succeeds | Reply `CFG:ok\n`; do not reboot |
 
 ---
 
