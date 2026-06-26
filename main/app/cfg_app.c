@@ -14,8 +14,11 @@
 #include "cfg_app.h"
 #include "cdc_device.h"
 #include "nvs_flash.h"
+#include "esp_system.h"
+#include <string.h>
 
 static const char *TAG = "cfg";
+static const uint32_t WIFI_CFG_REBOOT_DELAY_MS = 200U;
 
 bool cfg_send_command(QueueHandle_t qhCfgCommand,
                       const cfg_command_t *cmd,
@@ -63,6 +66,13 @@ static void cfg_write_nvs_and_reply(const cfg_command_t *cmd)
     nvs_close(handle);
     ESP_LOGI(TAG, "CFG saved: %s = %s", cmd->nvs_key, cmd->nvs_value);
     cdc_write_string("CFG:ok\n");
+
+    if (strcmp(cmd->nvs_key, "wifi_ssid") == 0 ||
+        strcmp(cmd->nvs_key, "wifi_password") == 0) {
+        ESP_LOGW(TAG, "WiFi config changed, restarting to apply");
+        vTaskDelay(pdMS_TO_TICKS(WIFI_CFG_REBOOT_DELAY_MS));
+        esp_restart();
+    }
 }
 
 void task_cfg(void *pvParameters)
