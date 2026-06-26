@@ -15,6 +15,7 @@
 | [WiFi Conventions](./wifi-conventions.md) | WiFi STA connection, state API, and IoT readiness contract | Before editing `components/wifi/`, `main/app/wifi_app.*`, or future MQTT / HTTP upload code |
 | [RGB LED Conventions](./rgb-conventions.md) | WS2812B RGB LED API and lighting command queue contract | Before editing `components/rgb/`, `main/app/rgb_app.*`, or future visual status / personalization code |
 | [Keyboard Local Experience Conventions](./keyboard-conventions.md) | Fn layer, keyboard event fan-out, local stats, and OLED keyboard status contract | Before editing keyboard app/HID layer behavior, stats, OLED keyboard feedback, or future macros |
+| [CDC Protocol Layer Conventions](./cdc-conventions.md) | USB CDC serial protocol, command routing, cdc_app + cfg_app tasks | Before editing CDC components, app layer serial communication, or PC App protocol |
 
 ---
 
@@ -31,6 +32,12 @@
 - [ ] Fn/local actions use the HID-layer action dispatch path and do not emit `KC_FN` as a host key.
 - [ ] Device layer does not call FreeRTOS task/queue APIs such as `xTaskCreate`, `vTaskDelay`, or `xQueueSend`.
 - [ ] New files stay under 400 lines unless generated data or reviewability justifies an exception.
+- [ ] USB CDC composite devices use IAD descriptors and non-conflicting endpoint numbers.
+- [ ] CDC protocol commands follow `CMD[:payload]\n` format with 512-byte line buffer.
+- [ ] CDC commands route through existing app queues; cdc_app does not call hardware APIs directly.
+- [ ] AI HTTP calls wait for `wifi_get_state().status == WIFI_DEVICE_ONLINE` before proceeding.
+- [ ] AI configuration (API key/endpoint) is persisted to NVS `"smartkb"` partition by cfg_app.
+- [ ] Translation mode keyboard capture does not block HID output path for non-translate keys.
 
 ---
 
@@ -44,3 +51,9 @@
 - [ ] WiFi status text fits the 8-character portrait OLED line.
 - [ ] RGB boot remains off unless a command is explicitly sent.
 - [ ] OLED keyboard status strings fit the 8-character portrait line budget.
+- [ ] USB descriptor endpoint addresses are non-conflicting across all interfaces.
+- [ ] CDC command queue producers use non-blocking sends (`xQueueSend(..., 0)`).
+- [ ] CDC device layer (cdc_device.c) calls zero FreeRTOS APIs.
+- [ ] ai_client component (device layer) calls zero FreeRTOS APIs.
+- [ ] Queue slot counts match across `config.h`, `task_table.c`, and `scheduler.c`.
+- [ ] `idf.py build` passes with zero errors after USB descriptor changes.

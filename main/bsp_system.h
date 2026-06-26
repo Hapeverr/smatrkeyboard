@@ -23,6 +23,7 @@
 #include "wifi_device.h"
 #include "stats_device.h"
 #include "rgb_device.h"
+#include "cdc_device.h"
 
 /*
  * App-layer convenience header, modeled after the STM32 bsp_system.h pattern.

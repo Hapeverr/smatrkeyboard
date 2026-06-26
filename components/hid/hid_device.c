@@ -89,7 +89,7 @@ void hid_keyboard_report(uint8_t modifier, const uint8_t keycode[6])
 
     /* 拼装 8 字节引导键盘报告。
      * tud_hid_report(report_id, data, len) 发给主机。
-     * report_id=0 表示"没有 Report ID"（单键盘设备，非复合设备）。 */
+     * report_id=0 对应 HID 报告描述符里没加 Report ID（只有一个 HID 接口）。 */
     uint8_t report[8] = {
         modifier,
         0x00,                       /* 保留 — 永远是 0 */

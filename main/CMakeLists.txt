@@ -9,6 +9,11 @@ idf_component_register(
                 "app/wifi_app.c"
                 "app/stats_app.c"
                 "app/rgb_app.c"
+                "app/cdc_app.c"
+                "app/cfg_app.c"
+                "app/ai_app.c"
+                "app/translate_app.c"
+                "app/fn_actions.c"
     INCLUDE_DIRS "."
                 "app"
     REQUIRES
@@ -22,6 +27,8 @@ idf_component_register(
         wifi
         stats
         rgb
+        cdc
+        ai_client
         nvs_flash
         esp_netif
         esp_event

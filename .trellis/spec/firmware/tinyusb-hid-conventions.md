@@ -213,6 +213,48 @@ void tud_hid_set_report_cb(...) { /* 处理 LED */ }
 
 ---
 
+## USB 复合设备（HID + CDC）
+
+> Trigger: 为现有 HID 键盘新增 CDC 串口设备类。
+
+### tusb_config.h
+
+```c
+#define CFG_TUD_CDC               1
+#define CFG_TUD_CDC_RX_BUFSIZE    64
+#define CFG_TUD_CDC_TX_BUFSIZE    64
+```
+
+### 配置描述符布局（HID + CDC）
+
+单接口 34 字节 → 复合 100+ 字节。必须加 **IAD 描述符** 关联 CDC 两个子接口。
+
+```
+[配置 9B] → wTotalLength=100+, bNumInterfaces=3
+[IAD 8B]  → 绑 CDC Comm #0 + CDC Data #1
+[Comm接口 9B + 功能描述符 19B + 通知端点 7B]
+[Data接口 9B + OUT端点 7B + IN端点 7B]
+[HID接口 9B + 类描述符 9B + IN端点 7B]
+```
+
+### 端点编号规则（关键）
+
+CDC 吃掉 #1 #2 #3，HID 用 #4：
+```
+EP 0x81 → CDC 通知 IN  (中断)
+EP 0x02 → CDC 数据 OUT (批量)
+EP 0x83 → CDC 数据 IN  (批量)
+EP 0x84 → HID 键盘 IN  (中断)
+```
+
+**编号不冲突，HID bInterfaceNumber 从 0→2。**
+
+### IAD 描述符
+
+用 `TUSB_DESC_INTERFACE_ASSOCIATION`（不用裸 `0x0B`）。
+
+---
+
 ## 设计决策
 
 | # | 决策 | 选择 | 理由 |
@@ -221,7 +263,9 @@ void tud_hid_set_report_cb(...) { /* 处理 LED */ }
 | 2 | 键盘报告格式 | Boot Protocol, 6KRO | BIOS 兼容，免驱，简单 |
 | 3 | 修饰键策略 | API 直接传参 | device 层不猜键码含义 |
 | 4 | LED 指示灯 | 暂不实现 | 硬件未到，描述符已预留通道 |
-| 5 | Report ID | 不用（=0） | 单键盘非复合设备 |
+| 5 | Report ID | 不用（=0） | 只有一个 HID 接口，非复合 HID |
+| 6 | USB 复合设备 | HID + CDC 双设备 | 一根 USB 线同时键盘+串口通信 |
+| 7 | CDC 端点 | EP#1#2#3 CDC, EP#4 HID | 端点编号不可冲突 |
 ---
 
 ## ESP-IDF 5.5.4 + TinyUSB 0.19.x Build Contract

@@ -19,6 +19,7 @@
 #include "wifi_device.h"
 #include "stats_device.h"
 #include "rgb_device.h"
+#include "cdc_device.h"
 
 #include "keyboard_app.h"
 #include "display_app.h"
@@ -28,6 +29,9 @@
 #include "wifi_app.h"
 #include "stats_app.h"
 #include "rgb_app.h"
+#include "cdc_app.h"
+#include "cfg_app.h"
+#include "ai_app.h"
 
 /* ====================================================================
  * 本地常量 — 任务栈大小、优先级、队列容量。
@@ -41,6 +45,9 @@
 #define WIFI_STACK        8192
 #define STATS_STACK       4096
 #define RGB_STACK         3072
+#define CDC_STACK         3072
+#define CFG_STACK         3072
+#define AI_STACK          8192
 
 #define KEYBOARD_PRIO     5
 #define DISPLAY_PRIO      3
@@ -50,6 +57,9 @@
 #define WIFI_PRIO         1
 #define STATS_PRIO        3
 #define RGB_PRIO          2
+#define CDC_PRIO          5
+#define CFG_PRIO          2
+#define AI_PRIO           2
 
 #define KBD_STATS_QSIZE   32
 #define KBD_HID_QSIZE     32
@@ -58,6 +68,8 @@
 #define WIFI_DISPLAY_QSIZE 8
 #define BUZZER_COMMAND_QSIZE 8
 #define RGB_COMMAND_QSIZE 8
+#define CFG_COMMAND_QSIZE 4
+#define AI_TRANSLATE_QSIZE 4
 
 /* ====================================================================
  * 任务索引枚举（供队列配置中的 task_a / task_b 引用）
@@ -71,6 +83,9 @@ enum {
     TASK_IDX_WIFI,
     TASK_IDX_STATS,
     TASK_IDX_RGB,
+    TASK_IDX_CDC,
+    TASK_IDX_CFG,
+    TASK_IDX_AI,
 };
 
 /* ====================================================================
@@ -142,6 +157,30 @@ stSchedTaskCfgTdf taskTable[] = {
         .ulStackSize = RGB_STACK,
         .ucPriority  = RGB_PRIO,
     },
+    {
+        .pcName      = "cdc",
+        .pfnTask     = task_cdc,
+        .pfnInit     = cdc_init,
+        .ulPeriodMs  = 10,
+        .ulStackSize = CDC_STACK,
+        .ucPriority  = CDC_PRIO,
+    },
+    {
+        .pcName      = "cfg",
+        .pfnTask     = task_cfg,
+        .pfnInit     = NULL,
+        .ulPeriodMs  = 100,
+        .ulStackSize = CFG_STACK,
+        .ucPriority  = CFG_PRIO,
+    },
+    {
+        .pcName      = "ai",
+        .pfnTask     = task_ai,
+        .pfnInit     = NULL,
+        .ulPeriodMs  = 1000,
+        .ulStackSize = AI_STACK,
+        .ucPriority  = AI_PRIO,
+    },
 };
 
 const uint8_t TASK_COUNT = sizeof(taskTable) / sizeof(stSchedTaskCfgTdf);
@@ -195,6 +234,18 @@ stSchedQueueCfgTdf queueTable[] = {
         .ulMaxItems = RGB_COMMAND_QSIZE,
         .iTaskA     = TASK_IDX_DISPLAY,
         .iTaskB     = TASK_IDX_RGB,
+    },
+    [SchedQueueCfgCommand] = {
+        .ulItemSize = sizeof(cfg_command_t),
+        .ulMaxItems = CFG_COMMAND_QSIZE,
+        .iTaskA     = TASK_IDX_CDC,
+        .iTaskB     = TASK_IDX_CFG,
+    },
+    [SchedQueueAiTranslate] = {
+        .ulItemSize = sizeof(ai_request_t),
+        .ulMaxItems = AI_TRANSLATE_QSIZE,
+        .iTaskA     = TASK_IDX_CDC,
+        .iTaskB     = TASK_IDX_AI,
     },
 };
 

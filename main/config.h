@@ -120,9 +120,6 @@ extern "C" {
  * Shared Data Types — used across tasks via Queues
  * ======================================================================== */
 
-/** A single key-press/release event from the keyboard scanner. */
-
-
 /** IMU orientation data from MPU6050. */
 typedef struct {
     float pitch;
@@ -134,6 +131,18 @@ typedef struct {
 typedef struct {
     char text[64];
 } display_msg_t;
+
+/** CFG 配置命令 — 由 cdc_app 解析 CFG:* 后通过 qhCfgCommand 发给 cfg_app。 */
+typedef struct {
+    char nvs_key[32];       /**< NVS 键名（如 "api_key", "api_endpoint"） */
+    char nvs_value[256];    /**< NVS 值（如 "sk-xxx", "https://..."）   */
+} cfg_command_t;
+
+/** AI 翻译请求 — 发送到 qhAiTranslate 队列 */
+typedef struct {
+    char text[512];            /**< 待翻译文本                          */
+    TaskHandle_t caller;       /**< 调用方 task 句柄（预留回调通知）        */
+} ai_request_t;
 
 /* ========================================================================
  * Queue Context & ID — SmartKB project-specific
@@ -153,6 +162,8 @@ typedef struct {
     QueueHandle_t qhWifiDisplay;        /**< WiFi 状态 → OLED 显示队列   */
     QueueHandle_t qhBuzzerCommand;      /**< App 报警命令 → 蜂鸣器队列    */
     QueueHandle_t qhRgbCommand;         /**< App 灯效命令 → RGB 队列      */
+    QueueHandle_t qhCfgCommand;         /**< CDC 配置命令 → CFG 队列      */
+    QueueHandle_t qhAiTranslate;        /**< AI 翻译请求队列              */
 } stSchedCtxTdf;
 
 /**
@@ -169,6 +180,8 @@ typedef enum {
     SchedQueueWifiDisplay,          /**< WiFi   → 屏幕            */
     SchedQueueBuzzerCommand,        /**< App    → 蜂鸣器          */
     SchedQueueRgbCommand,           /**< App    → RGB             */
+    SchedQueueCfgCommand,           /**< CDC    → CFG 配置         */
+    SchedQueueAiTranslate,          /**< AI 翻译请求队列              */
     SchedQueueMax                   /**< 队列总数，用于边界检查    */
 } emSchedQueueIdTdf;
 

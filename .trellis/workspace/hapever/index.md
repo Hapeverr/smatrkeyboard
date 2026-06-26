@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 19
-- **Last Active**: 2026-06-18
+- **Total Sessions**: 26
+- **Last Active**: 2026-06-26
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~739 | Active |
+| `journal-1.md` | ~979 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,13 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 26 | 2026-06-26 | WebUI dashboard redesign and PC App packaging | `14a08ce`, `7321031`, `0f45008` | `feat-keyboard-optimization` |
+| 25 | 2026-06-26 | Final audit cleanup | `3e4e4be` | `feat-keyboard-optimization` |
+| 24 | 2026-06-26 | VibeCoding Prompt Shortcuts | `366d833` | `feat-keyboard-optimization` |
+| 23 | 2026-06-26 | WiFi config auto reboot | `ece0b62`, `df940c0`, `30d0494` | `feat-keyboard-optimization` |
+| 22 | 2026-06-25 | SmartKB AI Cloud Development — 6 modules + PC App | `c31131f`, `8200941`, `190bae2`, `5238810`, `b1cd01e`, `0cd7477` | `feat-keyboard-optimization` |
+| 21 | 2026-06-25 | Fn动作回调重构 + RGB颜色/亮度/效果控制 | `5997e13` | `feat-keyboard-optimization` |
+| 20 | 2026-06-25 | GitHub协作环境搭建 + 团队手册编写 | `f2b6821` | `main` |
 | 19 | 2026-06-18 | 学习任务间通信方式 + pose 蜂鸣器告警实战 | `4aab274` | `master` |
 | 18 | 2026-06-18 | Complete local custom keyboard loop | `77983f6`, `6d70edd`, `240d7c0` | `master` |
 | 17 | 2026-06-17 | 学习三个新驱动API — buzzer/wifi/rgb | `4088953` | `master` |
