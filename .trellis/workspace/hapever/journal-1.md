@@ -841,3 +841,38 @@ Implemented AI cloud features: USB CDC composite device, CDC protocol layer with
 ### Next Steps
 
 - None - task complete
+
+
+## Session 23: WiFi config auto reboot
+
+**Date**: 2026-06-26
+**Task**: WiFi config auto reboot
+**Branch**: `feat-keyboard-optimization`
+
+### Summary
+
+Implemented automatic soft reboot after successful WiFi SSID/password CFG saves so NVS-backed credentials take effect on the next boot. Added the missing nvs_flash dependency to the WiFi component, documented the WiFi/CDC reboot contract, and verified git diff --check plus idf.py build.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ece0b62` | (see git log) |
+| `df940c0` | (see git log) |
+| `30d0494` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

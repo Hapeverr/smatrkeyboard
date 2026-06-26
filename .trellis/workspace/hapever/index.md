@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 22
-- **Last Active**: 2026-06-25
+- **Total Sessions**: 23
+- **Last Active**: 2026-06-26
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~843 | Active |
+| `journal-1.md` | ~878 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 23 | 2026-06-26 | WiFi config auto reboot | `ece0b62`, `df940c0`, `30d0494` | `feat-keyboard-optimization` |
 | 22 | 2026-06-25 | SmartKB AI Cloud Development — 6 modules + PC App | `c31131f`, `8200941`, `190bae2`, `5238810`, `b1cd01e`, `0cd7477` | `feat-keyboard-optimization` |
 | 21 | 2026-06-25 | Fn动作回调重构 + RGB颜色/亮度/效果控制 | `5997e13` | `feat-keyboard-optimization` |
 | 20 | 2026-06-25 | GitHub协作环境搭建 + 团队手册编写 | `f2b6821` | `main` |
