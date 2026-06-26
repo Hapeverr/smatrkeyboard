@@ -1,0 +1,11 @@
+*.log
+*.spec
+*.jpg
+*.png
+!static/webui-bg-16x9.png
+!static/webui-girl.png
+!static/webui-icon.png
+!static/webui-icon.ico
+build/
+dist/
+__pycache__/

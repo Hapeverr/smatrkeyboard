@@ -1,0 +1,237 @@
+/**
+ * @file    fn_actions.c
+ * @brief   SmartKB Fn 动作回调实现 — RGB 控制 / 宏 / AI 翻译入口
+ * @author  hapever
+ * @date    2026-06-25
+ *
+ * 所有 Fn 层的本地动作集中于此。新增动作只需：
+ *   1. 写一个 fn_action_cb_t 回调函数
+ *   2. 在 fn_bindings[] 中加一行
+ */
+
+#include "fn_actions.h"
+#include "keymap.h"
+#include "rgb_app.h"
+#include "cdc_app.h"
+#include "translate_app.h"
+
+static const char *TAG = "fn_actions";
+
+/* ========================================================================
+ * RGB 共享状态 —— 供颜色轮换 / 亮度调节 / 效果循环三个动作共用
+ * ======================================================================== */
+
+static uint8_t s_brightness_idx = 1;   /* 默认 20% = 51/255，接近旧 32 的观感 */
+static uint8_t s_color_idx     = 0;   /* 当前颜色在 s_color_palette[] 的下标 */
+static uint8_t s_effect_idx    = 0;   /* 当前效果在 s_effect_cycle[] 的下标 */
+
+/* 亮度 10 档：10% 20% … 100%，映射到 0~255 */
+static const uint8_t BRIGHTNESS_TABLE[10] = {
+    25, 51, 77, 102, 128, 153, 179, 204, 230, 255
+};
+
+/* 8 色调色板（Fn+4 按一次切一个） */
+static const rgb_color_t s_color_palette[8] = {
+    {255,   0,   0},   /* 红 */
+    {255, 255, 255},   /* 白 */
+    {255,   0, 255},   /* 紫 */
+    {255, 255,   0},   /* 黄 */
+    {  0, 255,   0},   /* 绿 */
+    {  0, 255, 255},   /* 青 */
+    {  0,   0, 255},   /* 蓝 */
+    {255,   0, 128},   /* 粉 */
+};
+
+/* 效果循环表（Fn+8 按一次切一个） */
+static const rgb_effect_t s_effect_cycle[4] = {
+    RGB_EFFECT_SOLID,
+    RGB_EFFECT_BLINK,
+    RGB_EFFECT_BREATH,
+    RGB_EFFECT_OFF,
+};
+
+/* ========================================================================
+ * apply_rgb_state — 从共享状态重建 RGB 命令并发送
+ *
+ * 颜色轮换/亮度/效果三个动作最终都调这个函数。
+ * ======================================================================== */
+
+static void apply_rgb_state(stSchedCtxTdf *ctx)
+{
+    if (ctx == NULL || ctx->qhRgbCommand == NULL) {
+        return;
+    }
+
+    uint8_t      b = BRIGHTNESS_TABLE[s_brightness_idx];
+    rgb_color_t  c = s_color_palette[s_color_idx];
+    rgb_effect_t e = s_effect_cycle[s_effect_idx];
+    rgb_command_t cmd;
+
+    switch (e) {
+    case RGB_EFFECT_SOLID:
+        cmd = rgb_make_solid(c, b);
+        break;
+    case RGB_EFFECT_BLINK:
+        cmd = rgb_make_blink(c, b, RGB_DEFAULT_EFFECT_PERIOD_MS, 0);
+        break;
+    case RGB_EFFECT_BREATH:
+        cmd = rgb_make_breath(c, b, RGB_DEFAULT_EFFECT_PERIOD_MS, 0);
+        break;
+    case RGB_EFFECT_OFF:
+    default:
+        cmd = rgb_make_off();
+        break;
+    }
+
+    (void)rgb_send_command(ctx->qhRgbCommand, &cmd, 0);
+}
+
+/* ========================================================================
+ * Fn 动作回调函数（每个函数 = 一个 Fn 本地动作）
+ * ======================================================================== */
+
+/* ---- 原有固定 RGB 动作（Fn+1/2/3，不修改共享状态） ---- */
+
+static void fn_action_rgb_off(stSchedCtxTdf *ctx)
+{
+    rgb_command_t cmd = rgb_make_off();
+    (void)rgb_send_command(ctx->qhRgbCommand, &cmd, 0);
+}
+
+static void fn_action_rgb_solid_blue(stSchedCtxTdf *ctx)
+{
+    rgb_command_t cmd = rgb_make_solid(rgb_make_color(0, 0, 255),
+                                        RGB_DEFAULT_BRIGHTNESS);
+    (void)rgb_send_command(ctx->qhRgbCommand, &cmd, 0);
+}
+
+static void fn_action_rgb_breath_green(stSchedCtxTdf *ctx)
+{
+    rgb_command_t cmd = rgb_make_breath(rgb_make_color(0, 255, 80),
+                                         RGB_DEFAULT_BRIGHTNESS,
+                                         RGB_DEFAULT_EFFECT_PERIOD_MS, 0);
+    (void)rgb_send_command(ctx->qhRgbCommand, &cmd, 0);
+}
+
+/* ---- 新增可变 RGB 动作（Fn+4/Fn+8/Fn+F11/Fn+F12，操作共享状态） ---- */
+
+static void fn_action_color_cycle(stSchedCtxTdf *ctx)
+{
+    s_color_idx = (s_color_idx + 1) % 8;
+    apply_rgb_state(ctx);
+}
+
+static void fn_action_brightness_up(stSchedCtxTdf *ctx)
+{
+    if (s_brightness_idx < 9) {
+        s_brightness_idx++;
+    }
+    apply_rgb_state(ctx);
+}
+
+static void fn_action_brightness_down(stSchedCtxTdf *ctx)
+{
+    if (s_brightness_idx > 0) {
+        s_brightness_idx--;
+    }
+    apply_rgb_state(ctx);
+}
+
+static void fn_action_effect_cycle(stSchedCtxTdf *ctx)
+{
+    s_effect_idx = (s_effect_idx + 1) % 4;
+    apply_rgb_state(ctx);
+}
+
+/* ---- VibeCoding prompt shortcuts ---- */
+
+static void fn_action_prompt1(stSchedCtxTdf *ctx)
+{
+    cdc_app_send_prompt(ctx, 1);
+    ESP_LOGI(TAG, "Fn+9: VibeCoding prompt 1");
+}
+
+static void fn_action_prompt2(stSchedCtxTdf *ctx)
+{
+    cdc_app_send_prompt(ctx, 2);
+    ESP_LOGI(TAG, "Fn+0: VibeCoding prompt 2");
+}
+
+static void fn_action_prompt3(stSchedCtxTdf *ctx)
+{
+    cdc_app_send_prompt(ctx, 3);
+    ESP_LOGI(TAG, "Fn+F10: VibeCoding prompt 3");
+}
+
+/* ---- AI 翻译动作（Fn+C / Fn+T）---- */
+
+static void fn_action_clipboard_translate(stSchedCtxTdf *ctx)
+{
+    /* Fn+C: 发送 CLIP 命令到 PC，请求剪贴板内容 */
+    cdc_app_send_clip(ctx);
+    ESP_LOGI(TAG, "Fn+C: clipboard translate triggered");
+}
+
+static void fn_action_translate_mode(stSchedCtxTdf *ctx)
+{
+    /* Fn+T: 进入/退出键盘翻译模式 */
+    if (translate_is_active()) {
+        translate_exit(ctx);
+    } else {
+        translate_enter(ctx);
+    }
+}
+
+/* ========================================================================
+ * Fn 绑定表 —— 新增动作只需在这里加一行
+ *
+ * 格式：{row, col, {HID_keycode, modifier}, action_cb}
+ *   action_cb == NULL  → 纯 HID 键
+ *   action_cb != NULL  → 本地动作（HID 键填 KC_NO）
+ * ======================================================================== */
+
+const fn_binding_t fn_bindings[] = {
+    /* 方向键区 HID 键 */
+    {5, 14, {KC_HOME,     0}, NULL},
+    {5, 15, {KC_PAGEDOWN, 0}, NULL},
+    {5, 16, {KC_END,      0}, NULL},
+    {4, 14, {KC_PAGEUP,   0}, NULL},
+
+    /* 数字行：RGB 固定动作 */
+    {1, 1,  {KC_NO, 0}, fn_action_rgb_off},
+    {1, 2,  {KC_NO, 0}, fn_action_rgb_solid_blue},
+    {1, 3,  {KC_NO, 0}, fn_action_rgb_breath_green},
+
+    /* 数字行：RGB 可变动作 */
+    {1, 4,  {KC_NO, 0}, fn_action_color_cycle},      /* Fn+4  颜色轮换 */
+    {1, 8,  {KC_NO, 0}, fn_action_effect_cycle},     /* Fn+8  效果循环 */
+
+    /* VibeCoding prompt shortcuts */
+    {1, 9,  {KC_NO, 0}, fn_action_prompt1},  /* Fn+9 */
+    {1, 10, {KC_NO, 0}, fn_action_prompt2},  /* Fn+0 */
+    {0, 10, {KC_NO, 0}, fn_action_prompt3},  /* Fn+F10 */
+
+    /* 翻译动作 */
+    {4, 3,  {KC_NO, 0}, fn_action_clipboard_translate},  /* Fn+C  剪贴板翻译  */
+    {2, 5,  {KC_NO, 0}, fn_action_translate_mode},       /* Fn+T  键盘翻译模式 */
+
+    /* F 区：亮度调节 */
+    {0, 11, {KC_NO, 0}, fn_action_brightness_up},    /* Fn+F11  增亮 */
+    {0, 12, {KC_NO, 0}, fn_action_brightness_down},  /* Fn+F12  减暗 */
+};
+
+const uint8_t FN_BINDING_COUNT = sizeof(fn_bindings) / sizeof(fn_bindings[0]);
+
+/* ========================================================================
+ * 查找函数
+ * ======================================================================== */
+
+const fn_binding_t *fn_find_binding(uint8_t row, uint8_t col)
+{
+    for (uint8_t i = 0; i < FN_BINDING_COUNT; i++) {
+        if (fn_bindings[i].row == row && fn_bindings[i].col == col) {
+            return &fn_bindings[i];
+        }
+    }
+    return NULL;
+}

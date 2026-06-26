@@ -16,15 +16,21 @@ extern "C" {
  * include_directories(components/hid) 就是为这个。
  *--------------------------------------------------------------------*/
 
-/* 开启 HID 设备类——咱只要键盘这一个功能 */
+/* 开启 HID + CDC 复合设备——键盘 + 串口一根 USB 线两用 */
 #define CFG_TUD_ENABLED           1
 #define CFG_TUD_MAX_SPEED         OPT_MODE_DEFAULT_SPEED
 #define CFG_TUSB_RHPORT0_MODE     (OPT_MODE_DEVICE | OPT_MODE_FULL_SPEED)
 #define CFG_TUD_HID               1
+#define CFG_TUD_CDC               1
 
 /* HID 端点缓冲区大小。USB Full Speed 每包最多 64 字节，
  * 咱的键盘报告才 8 字节，64 完全够用 */
 #define CFG_TUD_HID_EP_BUFSIZE    64
+
+/* CDC 端点缓冲区大小。PRD 定义单行命令最大 512 字节，
+ * 但 Bulk 传输底层每包最多 64 字节，64 字节 FIFO 够用 */
+#define CFG_TUD_CDC_RX_BUFSIZE    64
+#define CFG_TUD_CDC_TX_BUFSIZE    64
 
 #ifdef __cplusplus
 }

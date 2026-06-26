@@ -153,6 +153,29 @@ When a CLI auto-detects a mode by probing a remote resource (e.g., checking if `
 
 ---
 
+## PC-ESP32 Device Boundary Checklist
+
+SmartKB involves a cross-device boundary: PC App ↔ ESP32 over USB CDC. Bugs here are hard to debug because they span two separate codebases.
+
+### Before implementing PC ↔ ESP32 communication:
+
+- [ ] **Protocol format is agreed and documented on both sides** — PC App and ESP32 firmware share the same `CMD[:payload]\n` contract
+- [ ] **Command table is synchronized** — adding a command on one side requires the other side to handle it
+- [ ] **Auto-detection handles edge cases** — what happens when ESP32 is unplugged mid-command? When PC App starts before ESP32 is plugged in?
+- [ ] **Line buffer limits match** — PC App and ESP32 agree on max line length (512 bytes)
+- [ ] **Error responses are standardized** — both sides use `ERR:<reason>` for failures
+- [ ] **Timeout behavior is defined** — what timeout does the ESP32 use when waiting for PC response?
+
+### After implementing:
+
+- [ ] Test ESP32 unplugged → PC App shows "未连接"
+- [ ] Test ESP32 plugged → PC App auto-connects without restart
+- [ ] Test ESP32 unplugged mid-command → timeout fires, no crash
+- [ ] Test unknown command → `ERR:unknown:CMD` response
+- [ ] Test clipboard empty → `EMPTY` response, no translation attempt
+
+---
+
 ## When to Create Flow Documentation
 
 Create detailed flow docs when:

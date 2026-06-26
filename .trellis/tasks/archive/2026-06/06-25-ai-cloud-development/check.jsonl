@@ -1,0 +1,8 @@
+{"file": ".trellis/spec/firmware/index.md", "reason": "Firmware quality checklist — idf.py build, unused params, array ordering, line budget"}
+{"file": ".trellis/spec/firmware/tinyusb-hid-conventions.md", "reason": "Verify USB descriptor changes follow TinyUSB contract"}
+{"file": ".trellis/spec/firmware/wifi-conventions.md", "reason": "Verify WiFi state checks before HTTP calls"}
+{"file": ".trellis/spec/firmware/keyboard-conventions.md", "reason": "Verify Fn action dispatch + non-blocking queue sends"}
+{"file": ".trellis/spec/firmware/rgb-conventions.md", "reason": "Verify RGB command routing through qhRgbCommand"}
+{"file": ".trellis/spec/firmware/i2c-display-conventions.md", "reason": "Verify OLED 8-char portrait line budget for error messages"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Backend quality guidelines — fail-fast, error handling patterns"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Error handling conventions — CDC timeout, HTTP retries, NVS failures"}

@@ -1,5 +1,6 @@
 #include "display_app.h"
 #include "keymap.h"
+#include "translate_app.h"
 
 static const char *TAG = "display";
 
@@ -102,15 +103,20 @@ void task_display(void *pvParameters)
         ESP_ERROR_CHECK(display_printf(4, "CNT:%04lu",
                                        (unsigned long)(stats.session_presses % 10000U)));
 
-        if (pose_valid && pose_is_abnormal(&pose)) {
-            ESP_ERROR_CHECK(display_printf(5, "POSE!"));
-            ESP_ERROR_CHECK(display_printf(6, "P:%5.1f", (double)pose.pitch));
-            ESP_ERROR_CHECK(display_printf(7, "R:%5.1f", (double)pose.roll));
-        } else {
-            ESP_ERROR_CHECK(display_printf(5, "OK"));
-            ESP_ERROR_CHECK(display_printf(6, " "));
-            ESP_ERROR_CHECK(display_printf(7, "C:%05lu",
-                                           (unsigned long)(tick % 100000U)));
+        /* 翻译模式下 lines 5-7 由 translate_app 接管，display 任务不覆盖 */
+        if (!translate_is_active()) {
+            if (pose_valid && pose_is_abnormal(&pose)) {
+                ESP_ERROR_CHECK(display_printf(5, "POSE!"));
+                ESP_ERROR_CHECK(display_printf(6, "P:%5.1f",
+                                               (double)pose.pitch));
+                ESP_ERROR_CHECK(display_printf(7, "R:%5.1f",
+                                               (double)pose.roll));
+            } else {
+                ESP_ERROR_CHECK(display_printf(5, "OK"));
+                ESP_ERROR_CHECK(display_printf(6, " "));
+                ESP_ERROR_CHECK(display_printf(7, "C:%05lu",
+                                               (unsigned long)(tick % 100000U)));
+            }
         }
 
         tick++;

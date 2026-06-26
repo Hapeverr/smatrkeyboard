@@ -1,22 +1,13 @@
 /*--------------------------------------------------------------------+
- * USB 描述符 — SmartKB HID 键盘的"自我介绍"
+ * USB 描述符 — SmartKB HID+CDC 复合设备
  *
- * 每个 USB 设备都必须提供描述符，告诉主机"我是什么、怎么跟我通信"。
- * 主机在枚举阶段按 4 步询问，咱一一应答：
+ * 枚举 5 步（主机→咱的应答）：
+ *   1. 设备描述符（18B）    — VID/PID、USB 2.0
+ *   2. 配置描述符块（100B） — CDC 串口(#0通信+#1数据) + HID 键盘(#2)
+ *   3. HID 报告描述符       — 8 字节 6KRO 键盘报告格式
+ *   4. 字符串描述符         — 制造商/产品/序列号（UTF-16LE）
  *
- *   1. 设备描述符      — "我是 SmartKB，VID 0x303A，USB 2.0"（18 字节）
- *   2. 配置描述符块    — "一个 HID 键盘接口，总线供电，100mA"（34 字节）
- *      ├ 配置描述符    — 供电方式 + 接口数量
- *      ├ 接口描述符    — HID Boot Keyboard（核心识别码 0x03/0x01/0x01）
- *      ├ HID 类描述符  — "报告描述符在那边，长度是 sizeof(desc_hid_report)"
- *      └ 端点描述符    — "IN、中断传输、每 10ms 轮询"
- *   3. HID 报告描述符  — "8 字节：修饰键 + 保留 + 6 键码"（TUD_HID_REPORT_DESC_KEYBOARD 宏）
- *   4. 字符串描述符    — "制造商: SmartKB, 产品: SmartKB Keyboard"（UTF-16LE）
- *
- * 规范参考：
- *   USB 2.0 spec §9.6       — 标准描述符
- *   HID 1.11 spec §6.2      — HID 类描述符
- *   USB HID Usage Tables §4 — 键盘用法
+ * 规范参考：USB 2.0 §9.6、CDC 1.2 §5.2.3、HID 1.11 §6.2
  *--------------------------------------------------------------------*/
 
 #include "usb_descriptors.h"
@@ -31,10 +22,10 @@
  *
  * 关键字段：
  *   bDeviceClass = 0 → 表示"类别信息在接口描述符里说"
- *     这是 HID 设备的标准做法——HID 是接口级别的概念。
+ *     复合设备（CDC+HID）的标准做法——不同功能在接口级别区分。
  *   bMaxPacketSize0 = 64 → EP0（控制端点）每包最大 64 字节
  *   VID:PID = 0x303A:0x4002 → Espressif 测试 VID + 自定义 PID
- *   bNumConfigurations = 1 → 只有一个配置（单功能键盘）
+ *   bNumConfigurations = 1 → 只有一个配置（CDC串口 + HID键盘复合）
  * ======================================================================== */
 
 static const uint8_t desc_device[] = {
@@ -69,8 +60,9 @@ static const uint8_t desc_device[] = {
  *   c) 键码数组：  6 字节 × 8 bit，每字节是一个 0~255 的 HID Usage ID（6KRO）
  *   附带 LED 输出通道（主机→键盘，控制 CapsLock 等，咱暂不处理）
  *
- * 宏括号 () 里没参数 = 不附加 Report ID（单键盘，非复合设备）。
- * 如果是键盘+鼠标复合设备，才写 TUD_HID_REPORT_DESC_KEYBOARD( HID_REPORT_ID(1) )。
+ * 宏括号 () 里没参数 = 不附加 Report ID。
+ * 虽然现在是 HID+CDC 复合设备，但只有一个 HID 接口，不需要 Report ID 来区分。
+ * 如果是多 HID 接口（如键盘+鼠标），才写 TUD_HID_REPORT_DESC_KEYBOARD( HID_REPORT_ID(1) )。
  *
  * 注意：desc_hid_report 必须定义在 desc_configuration 之前，
  * 因为 HID 类描述符里用了 sizeof(desc_hid_report)。C 语言声明顺序规则：
@@ -82,26 +74,147 @@ static const uint8_t desc_hid_report[] = {
 };
 
 /* ========================================================================
- * ③ 配置描述符块（Configuration Block）— 34 字节
+ * ③ 配置描述符块（Configuration Block）— 100 字节
  *
- * 这是一个连续字节数组，TinyUSB 一次返回给主机。
- * 主机从左到右解析，看到 bLength + bDescriptorType 就知道
- * "哦，接下来 9 字节是配置描述符" → 解析完继续往后 → "哦，接下来
- * 9 字节是接口描述符"……直到 34 字节全部解析完毕。
- *
- * 布局： [配置 9B] + [接口 9B] + [HID类 9B] + [端点 7B] = 34 字节
+ * 复合设备布局（CDC 接口#0/#1 在前，HID 接口#2 在后）：
+ *   [配置 9B] + [IAD 8B] + [CDC通信接口 9B] + [Header 5B] + [CallMgmt 5B]
+ *   + [ACM 4B] + [Union 5B] + [通知端点 7B] + [CDC数据接口 9B]
+ *   + [数据OUT 7B] + [数据IN 7B] + [HID接口 9B] + [HID类 9B] + [HID端点 7B]
  * ======================================================================== */
 
 static const uint8_t desc_configuration[] = {
     /* --- 配置描述符（9 字节）--- */
     9,                          /* bLength                                */
     TUSB_DESC_CONFIGURATION,    /* bDescriptorType — 2 = CONFIGURATION    */
-    34, 0x00,                   /* wTotalLength    — 34 字节总长（小端序） */
-    1,                          /* bNumInterfaces  — 1（只有键盘）        */
+    100, 0x00,                  /* wTotalLength    — 100 字节总长（小端序）*/
+    3,                          /* bNumInterfaces  — 3（CDC通信+CDC数据+HID）*/
     1,                          /* bConfigValue    — 配置编号 #1          */
     0,                          /* iConfiguration  — 没有字符串描述       */
     0xA0,                       /* bmAttributes    — 总线供电 + 远程唤醒   */
     50,                         /* bMaxPower       — 100 mA（×2 mA 单位） */
+
+    /* ================================================================
+     * CDC 部分 — 通信接口 (#0) + 数据接口 (#1)
+     *
+     * CDC ACM（Abstract Control Model）模拟串口。
+     * 复合设备需要 IAD（Interface Association Descriptor）告诉主机
+     * "接口 #0 和 #1 是一家的，合起来才是一个完整的 CDC 功能"。
+     * ================================================================ */
+
+    /* --- IAD 描述符（8 字节）--- *
+     * USB 2.0 ECN: Interface Association Descriptor (IAD)。
+     * 功能组绑定：把接口 #0~#1 标识为一个 CDC 功能单元。
+     * bDescriptorType=11 (0x0B) 是 IAD 专属类型码。                     */
+    8,                          /* bLength                                */
+    TUSB_DESC_INTERFACE_ASSOCIATION, /* bDescriptorType — 11 = IAD             */
+    0,                          /* bFirstInterface  — 从接口 #0 开始      */
+    2,                          /* bInterfaceCount  — 2 个接口属于 CDC    */
+    0x02,                       /* bFunctionClass   — 2 = CDC             */
+    0x02,                       /* bFunctionSubClass— 2 = ACM             */
+    0x01,                       /* bFunctionProtocol— 1 = AT 命令 V.250   */
+    0,                          /* iFunction        — 没有字符串描述      */
+
+    /* --- CDC 通信接口描述符（9 字节）--- *
+     * 接口 #0。这个接口不传用户数据，只传控制命令（SetLineCoding 等）
+     * 和串口状态通知。ACM 协议定义了这条控制通道的行为。                 */
+    9,                          /* bLength                                */
+    TUSB_DESC_INTERFACE,        /* bDescriptorType    — 4 = INTERFACE      */
+    0,                          /* bInterfaceNumber   — 接口 #0           */
+    0,                          /* bAlternateSetting  — 0（无备用设置）    */
+    1,                          /* bNumEndpoints      — 1 个端点（通知）   */
+    0x02,                       /* bInterfaceClass    — 2 = CDC           */
+    0x02,                       /* bInterfaceSubClass — 2 = ACM           */
+    0x01,                       /* bInterfaceProtocol — 1 = AT 命令       */
+    0,                          /* iInterface         — 没有字符串描述     */
+
+    /* --- Header 功能描述符（5 字节）--- *
+     * CDC 类专属描述符（bDescriptorType=0x24=CS_INTERFACE）。
+     * 这是 CDC 功能描述符组的头一个，声明 CDC 规范版本号。              */
+    5,                          /* bLength                                */
+    0x24,                       /* bDescriptorType — 36 = CS_INTERFACE    */
+    0x00,                       /* bDescriptorSubtype — 0 = Header        */
+    0x10, 0x01,                 /* bcdCDC           — CDC 1.10（小端序）  */
+
+    /* --- Call Management 功能描述符（5 字节）--- *
+     * 声明本设备不自行处理呼叫管理（纯串口，没有来电/挂断概念）。
+     * bDataInterface=1 表示呼叫管理相关的数据走接口 #1（也是个形式声明）。*/
+    5,                          /* bLength                                */
+    0x24,                       /* bDescriptorType — 36 = CS_INTERFACE    */
+    0x01,                       /* bDescriptorSubtype — 1 = Call Mgmt     */
+    0x00,                       /* bmCapabilities  — 不自行处理呼叫       */
+    1,                          /* bDataInterface  — 数据接口 = #1        */
+
+    /* --- ACM 功能描述符（4 字节）--- *
+     * bmCapabilities=0x02 (D1=1) 表示本设备支持：
+     *   SetLineCoding / GetLineCoding    — 波特率/数据位/停止位/校验
+     *   SetControlLineState              — DTR/RTS 状态
+     *   SerialState 通知                 — 串口错误/唤醒事件上报         */
+    4,                          /* bLength                                */
+    0x24,                       /* bDescriptorType — 36 = CS_INTERFACE    */
+    0x02,                       /* bDescriptorSubtype — 2 = ACM           */
+    0x02,                       /* bmCapabilities  — 支持 SetLineCoding   */
+
+    /* --- Union 功能描述符（5 字节）--- *
+     * 关联关系：通信接口 #0 是"控制"（master），数据接口 #1 是"从属"。
+     * 主机通过这个描述符知道 CDC 的两个接口是一对。                     */
+    5,                          /* bLength                                */
+    0x24,                       /* bDescriptorType — 36 = CS_INTERFACE    */
+    0x06,                       /* bDescriptorSubtype — 6 = Union         */
+    0,                          /* bControlInterface — 控制接口 = #0       */
+    1,                          /* bSubordinateInterface0 — 从属接口 = #1  */
+
+    /* --- 通知端点描述符（7 字节）--- *
+     * 通信接口的 IN 中断端点。设备用这个端点主动通知主机串口状态变化
+     * （如 DCD/DSR 变化、线路错误等）。传输类型 = Interrupt，保证
+     * 低延迟送达（主机每 bInterval 轮询一次）。                          */
+    7,                          /* bLength                                */
+    TUSB_DESC_ENDPOINT,         /* bDescriptorType  — 5 = ENDPOINT         */
+    0x81,                       /* bEndpointAddress — IN，端点 #1          */
+    0x03,                       /* bmAttributes     — 中断传输（Interrupt） */
+    64, 0x00,                   /* wMaxPacketSize   — 64 字节（小端序）    */
+    10,                         /* bInterval        — 10ms 轮询间隔        */
+
+    /* --- CDC 数据接口描述符（9 字节）--- *
+     * 接口 #1 — 这条才是真正传用户数据（串口字节流）的通道。
+     * bInterfaceClass=0x0A (CDC Data) 表示"我传的是数据，不是控制"。
+     * 两个 Bulk 端点：OUT（主机→设备）收字节，IN（设备→主机）发字节。 */
+    9,                          /* bLength                                */
+    TUSB_DESC_INTERFACE,        /* bDescriptorType    — 4 = INTERFACE      */
+    1,                          /* bInterfaceNumber   — 接口 #1           */
+    0,                          /* bAlternateSetting  — 0（无备用设置）    */
+    2,                          /* bNumEndpoints      — 2 个端点（OUT+IN） */
+    0x0A,                       /* bInterfaceClass    — 10 = CDC Data     */
+    0x00,                       /* bInterfaceSubClass — 0（无）            */
+    0x00,                       /* bInterfaceProtocol — 0（无）            */
+    0,                          /* iInterface         — 没有字符串描述     */
+
+    /* --- 数据 OUT 端点描述符（7 字节）--- *
+     * 主机→设备。PC App 通过这个端点发送 "CMD:payload\n" 文本命令。
+     * Bulk 传输保证数据完整性（CRC 校验 + 自动重传），带宽比中断大。     */
+    7,                          /* bLength                                */
+    TUSB_DESC_ENDPOINT,         /* bDescriptorType  — 5 = ENDPOINT         */
+    0x02,                       /* bEndpointAddress — OUT，端点 #2         */
+    0x02,                       /* bmAttributes     — 批量传输（Bulk）      */
+    64, 0x00,                   /* wMaxPacketSize   — 64 字节（小端序）    */
+    0,                          /* bInterval        — Bulk 忽略此字段      */
+
+    /* --- 数据 IN 端点描述符（7 字节）--- *
+     * 设备→主机。ESP32 通过这个端点回复 "OK:text" 等应答。
+     * Bulk 传输、64 字节每包，跟 OUT 方向对称。                          */
+    7,                          /* bLength                                */
+    TUSB_DESC_ENDPOINT,         /* bDescriptorType  — 5 = ENDPOINT         */
+    0x83,                       /* bEndpointAddress — IN，端点 #3          */
+    0x02,                       /* bmAttributes     — 批量传输（Bulk）      */
+    64, 0x00,                   /* wMaxPacketSize   — 64 字节（小端序）    */
+    0,                          /* bInterval        — Bulk 忽略此字段      */
+
+    /* ================================================================
+     * HID 键盘部分 — 接口 #2
+     *
+     * 接口编号从 0 变成了 2（CDC 接口 #0 和 #1 在前）。
+     * 端点地址从 0x81 变成了 0x84（CDC 用了 EP #1~#3）。
+     * 其余内容不变——还是 Boot Protocol 键盘、6KRO、64 字节中断传输。
+     * ================================================================ */
 
     /* --- 接口描述符（9 字节）--- *
      *                                                                    *
@@ -116,7 +229,7 @@ static const uint8_t desc_configuration[] = {
      * 就能用——开机按 Del 进设置不需要操作系统加载驱动。         */
     9,                          /* bLength                                */
     TUSB_DESC_INTERFACE,        /* bDescriptorType    — 4 = INTERFACE      */
-    0,                          /* bInterfaceNumber   — 接口 #0           */
+    2,                          /* bInterfaceNumber   — 接口 #2（CDC 占 0,1）*/
     0,                          /* bAlternateSetting  — 0（无备用设置）    */
     1,                          /* bNumEndpoints      — 1 个端点（IN）     */
     0x03,                       /* bInterfaceClass    — 3 = HID           */
@@ -148,13 +261,14 @@ static const uint8_t desc_configuration[] = {
      *                                                                    *
      * 真正干活的数据通道——按键报告就是通过这个端点发给电脑的。
      *
-     * bEndpointAddress=0x81：bit7=1 是 IN（设备→主机），编号 #1
+     * bEndpointAddress=0x84：bit7=1 是 IN（设备→主机），编号 #4
+     *   （EP #1~#3 被 CDC 用了：通知 IN、数据 OUT、数据 IN）
      * bmAttributes=0x03：中断传输（Interrupt）——键盘用这个保证定时上报
      * wMaxPacketSize=64：每包最多 64 字节（8 字节报告绰绰有余）
      * bInterval=10：每 10ms 主机轮询一次 = 每秒 100 次按键检测         */
     7,                          /* bLength                                */
     TUSB_DESC_ENDPOINT,         /* bDescriptorType  — 5 = ENDPOINT         */
-    0x81,                       /* bEndpointAddress — IN，端点 #1          */
+    0x84,                       /* bEndpointAddress — IN，端点 #4          */
     0x03,                       /* bmAttributes     — 中断传输（Interrupt） */
     64, 0x00,                   /* wMaxPacketSize   — 64 字节（小端序）    */
     10,                         /* bInterval        — 10ms 轮询间隔        */
@@ -218,10 +332,12 @@ static const uint16_t desc_str_serial[] = {
  * 函数名必须跟 TinyUSB 约定一模一样，差一个字母链接阶段就报错。
  * TinyUSB 内部自带 weak（弱符号）空版本，咱的同名强符号覆盖它。
  *
- * 枚举全流程：
+ * 枚举全流程（复合设备版）：
  *   主机问"你是谁？"         → tud_descriptor_device_cb()        → desc_device
  *   主机问"你怎么工作？"      → tud_descriptor_configuration_cb() → desc_configuration
+ *                               （返回 100 字节复合配置块：CDC 接口#0+#1 + HID 接口#2）
  *   主机问"按键数据格式？"     → tud_hid_descriptor_report_cb()   → desc_hid_report
+ *                               （只有 1 个 HID 接口，instance=0）
  *   主机问"你叫什么？(idx=1)" → tud_descriptor_string_cb(1, ...)  → desc_str_manufacturer
  *   主机问"你叫什么？(idx=2)" → tud_descriptor_string_cb(2, ...)  → desc_str_product
  *   主机问"你叫什么？(idx=3)" → tud_descriptor_string_cb(3, ...)  → desc_str_serial

@@ -1,0 +1,8 @@
+{"file": ".trellis/spec/firmware/index.md", "reason": "Firmware pre-dev checklist + quality check — must read before any ESP32 code changes"}
+{"file": ".trellis/spec/firmware/tinyusb-hid-conventions.md", "reason": "TinyUSB HID driver conventions — needed for USB CDC composite device changes"}
+{"file": ".trellis/spec/firmware/wifi-conventions.md", "reason": "WiFi STA connection conventions — needed for AI API HTTP calls"}
+{"file": ".trellis/spec/firmware/keyboard-conventions.md", "reason": "Fn layer + keyboard event fan-out conventions — needed for Fn+C/Fn+T actions"}
+{"file": ".trellis/spec/firmware/rgb-conventions.md", "reason": "RGB LED command queue conventions — needed for CDC RGB control routing"}
+{"file": ".trellis/spec/firmware/i2c-display-conventions.md", "reason": "OLED SSD1309 display conventions — needed for translation status display"}
+{"file": ".trellis/spec/guides/index.md", "reason": "Cross-layer thinking guides index"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Cross-layer patterns — needed for CDC task ↔ device layer boundary"}

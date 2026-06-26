@@ -737,3 +737,243 @@ Implemented the local custom-keyboard closure: Fn action layer with macro extens
 ### Next Steps
 
 - None - task complete
+
+
+## Session 20: GitHub协作环境搭建 + 团队手册编写
+
+**Date**: 2026-06-25
+**Task**: GitHub协作环境搭建 + 团队手册编写
+**Branch**: `main`
+
+### Summary
+
+创建GitHub私有仓库Hapeverr/smatrkeyboard，修复.gitignore脱管settings.local.json，编写README.md队友手册和docs/OWNER_GUIDE.md管理员手册，推送全部代码。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f2b6821` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 21: Fn动作回调重构 + RGB颜色/亮度/效果控制
+
+**Date**: 2026-06-25
+**Task**: Fn动作回调重构 + RGB颜色/亮度/效果控制
+**Branch**: `feat-keyboard-optimization`
+
+### Summary
+
+将hid_app.c中smartkb_action_t枚举+switch分发重构为函数指针回调表，新增Fn+4颜色轮换(8色)、Fn+F11/F12亮度10档调节、Fn+8效果循环(solid/blink/breath/off)，新增动作只需写回调+绑定条目。idf.py build零错误通过。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5997e13` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 22: SmartKB AI Cloud Development — 6 modules + PC App
+
+**Date**: 2026-06-25
+**Task**: SmartKB AI Cloud Development — 6 modules + PC App
+**Branch**: `feat-keyboard-optimization`
+
+### Summary
+
+Implemented AI cloud features: USB CDC composite device, CDC protocol layer with command routing, AI client with DeepSeek API, clipboard translation (Fn+C), keyboard translation mode (Fn+T), PC desktop app (FastAPI+pystray+pyserial), and updated all firmware specs with new conventions.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c31131f` | (see git log) |
+| `8200941` | (see git log) |
+| `190bae2` | (see git log) |
+| `5238810` | (see git log) |
+| `b1cd01e` | (see git log) |
+| `0cd7477` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 23: WiFi config auto reboot
+
+**Date**: 2026-06-26
+**Task**: WiFi config auto reboot
+**Branch**: `feat-keyboard-optimization`
+
+### Summary
+
+Implemented automatic soft reboot after successful WiFi SSID/password CFG saves so NVS-backed credentials take effect on the next boot. Added the missing nvs_flash dependency to the WiFi component, documented the WiFi/CDC reboot contract, and verified git diff --check plus idf.py build.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ece0b62` | (see git log) |
+| `df940c0` | (see git log) |
+| `30d0494` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 24: VibeCoding Prompt Shortcuts
+
+**Date**: 2026-06-26
+**Task**: VibeCoding Prompt Shortcuts
+**Branch**: `feat-keyboard-optimization`
+
+### Summary
+
+Implemented three configurable VibeCoding prompt shortcuts: firmware Fn actions send PROMPT slot commands, PC App stores and pastes long UTF-8 prompts without auto-enter, and CDC/keyboard specs were updated.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `366d833` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 25: Final audit cleanup
+
+**Date**: 2026-06-26
+**Task**: Final audit cleanup
+**Branch**: `feat-keyboard-optimization`
+
+### Summary
+
+Fixed final audit cleanup items: CDC CLIP timeout, WiFi STATE reporting, HID debug default, PC prompt save consistency, and CDC protocol spec sync. Verified git diff check, PC App py_compile and smoke, WiFi API ownership search, and ESP-IDF build.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `3e4e4be` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 26: WebUI dashboard redesign and PC App packaging
+
+**Date**: 2026-06-26
+**Task**: WebUI dashboard redesign and PC App packaging
+**Branch**: `feat-keyboard-optimization`
+
+### Summary
+
+Redesigned the SmartKB PC App WebUI as a soft watercolor dashboard, bundled static image/icon assets, mounted FastAPI static assets, updated PyInstaller packaging with custom exe icon, generated a local shareable Windows executable, and documented the PC App static asset convention.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `14a08ce` | (see git log) |
+| `7321031` | (see git log) |
+| `0f45008` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
