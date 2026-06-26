@@ -942,3 +942,38 @@ Fixed final audit cleanup items: CDC CLIP timeout, WiFi STATE reporting, HID deb
 ### Next Steps
 
 - None - task complete
+
+
+## Session 26: WebUI dashboard redesign and PC App packaging
+
+**Date**: 2026-06-26
+**Task**: WebUI dashboard redesign and PC App packaging
+**Branch**: `feat-keyboard-optimization`
+
+### Summary
+
+Redesigned the SmartKB PC App WebUI as a soft watercolor dashboard, bundled static image/icon assets, mounted FastAPI static assets, updated PyInstaller packaging with custom exe icon, generated a local shareable Windows executable, and documented the PC App static asset convention.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `14a08ce` | (see git log) |
+| `7321031` | (see git log) |
+| `0f45008` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
