@@ -22,7 +22,7 @@ static const char *TAG = "hid";
 
 /* 调试开关：设为 true 会打印完整 6KRO 报告（每收到一个事件就打印一次）
  * Proteus 仿真阶段打开，量产前关掉 */
-static const bool DEBUG_REPORT = true;
+static const bool DEBUG_REPORT = false;
 
 /* ========================================================================
  * 核心数据结构：按下状态矩阵
