@@ -318,6 +318,7 @@ STATIC_DIR = BASE_DIR / "static"
 
 def create_app() -> FastAPI:
     app = FastAPI(title="SmartKB Control Panel", docs_url=None, redoc_url=None)
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/")
     async def index():
@@ -485,7 +486,14 @@ def run_web_server():
 # ═══════════════════════════════════════════════════════════
 
 def create_tray_icon():
-    """Generate a simple keyboard icon for the system tray."""
+    """Load the WebUI icon for the system tray, with a generated fallback."""
+    icon_path = STATIC_DIR / "webui-icon.png"
+    if icon_path.exists():
+        try:
+            return Image.open(icon_path).convert("RGBA").resize((64, 64))
+        except Exception as e:
+            logger.warning(f"Failed to load tray icon {icon_path}: {e}")
+
     img = Image.new("RGB", (64, 64), (26, 26, 46))
     draw = ImageDraw.Draw(img)
     # Keyboard body
