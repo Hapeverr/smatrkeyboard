@@ -3,9 +3,36 @@
 #include "esp_err.h"
 #include "esp_event.h"
 #include "esp_netif.h"
+#include "nvs_flash.h"
 #include <string.h>
 
 static const char *TAG = "wifi";
+
+/**
+ * @brief 从 NVS 读取字符串，若不存在则返回 fallback
+ * @param key   NVS key
+ * @param buf   输出缓冲区
+ * @param size  缓冲区大小
+ * @param fall  代码默认值（config.h 里的 #define）
+ */
+static void nvs_get_str_or_default(const char *key, char *buf,
+                                   size_t size, const char *fall)
+{
+    nvs_handle_t handle;
+    esp_err_t err = nvs_open("smartkb", NVS_READONLY, &handle);
+    if (err != ESP_OK) {
+        strncpy(buf, fall, size - 1);
+        return;
+    }
+
+    size_t len = size;
+    err = nvs_get_str(handle, key, buf, &len);
+    nvs_close(handle);
+
+    if (err != ESP_OK) {
+        strncpy(buf, fall, size - 1);
+    }
+}
 
 static wifi_device_state_t s_state = {
     .status = WIFI_DEVICE_IDLE,
@@ -91,16 +118,23 @@ void wifi_init(void)
                                                         NULL));
 
     wifi_config_t wifi_config = {0};
-    strncpy((char *)wifi_config.sta.ssid, WIFI_SSID,
+
+    /* 优先 NVS 配置，没配过则回退 config.h 默认值 */
+    char ssid[33] = {0};
+    char password[65] = {0};
+    nvs_get_str_or_default("wifi_ssid", ssid, sizeof(ssid), WIFI_SSID);
+    nvs_get_str_or_default("wifi_password", password, sizeof(password), WIFI_PASSWORD);
+
+    strncpy((char *)wifi_config.sta.ssid, ssid,
             sizeof(wifi_config.sta.ssid) - 1);
-    strncpy((char *)wifi_config.sta.password, WIFI_PASSWORD,
+    strncpy((char *)wifi_config.sta.password, password,
             sizeof(wifi_config.sta.password) - 1);
 
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
     ESP_ERROR_CHECK(esp_wifi_start());
 
-    ESP_LOGI(TAG, "initialized (WiFi STA mode, ssid: \"%s\")", WIFI_SSID);
+    ESP_LOGI(TAG, "initialized (STA, ssid: \"%s\")", ssid);
 }
 
 wifi_device_state_t wifi_get_state(void)

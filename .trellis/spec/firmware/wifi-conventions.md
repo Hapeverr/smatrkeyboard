@@ -53,6 +53,13 @@ Project config in `main/config.h`:
 #define WIFI_MAX_RETRY 5
 ```
 
+Runtime credential keys in NVS partition `"smartkb"`:
+
+```text
+wifi_ssid
+wifi_password
+```
+
 App-layer display queue:
 
 ```c
@@ -69,13 +76,20 @@ ctx->qhWifiDisplay
   reconnect attempts, and IP capture.
 - `main/app/wifi_app.c` owns FreeRTOS task polling and display status
   publishing.
-- Credentials come only from `WIFI_SSID` and `WIFI_PASSWORD` in
-  `main/config.h`.
+- Credentials are resolved at boot by reading NVS keys `wifi_ssid` and
+  `wifi_password` first; if a key is missing, the driver falls back to
+  `WIFI_SSID` and `WIFI_PASSWORD` in `main/config.h`.
+- WiFi credential changes sent through the CDC `CFG:wifi:*` commands are
+  persisted by `cfg_app` and then trigger a short delayed `esp_restart()` so
+  `wifi_init()` can consume the new NVS values on the next boot.
 - Device layer must not send FreeRTOS queue messages. It exposes state through
   `wifi_get_state()`.
 - App layer must not call ESP-IDF WiFi APIs directly for base connection state.
 - Future MQTT/HTTP code waits for `wifi_get_state().status ==
   WIFI_DEVICE_ONLINE` or `got_ip == true` before starting cloud traffic.
+- `components/ai_client/` depends on this contract: `ai_translate()` gates all
+  HTTP calls on `wifi_get_state().status == WIFI_DEVICE_ONLINE`.
+- AI HTTP calls must NOT retry when WiFi is offline — return error immediately.
 - OLED portrait text is limited to 8 characters per line. WiFi status strings
   must stay within that width, for example:
   - `WiFi:--`
@@ -95,6 +109,9 @@ ctx->qhWifiDisplay
 | `WIFI_EVENT_STA_DISCONNECTED` before retry limit | Set `RETRYING`, increment retry count, call `esp_wifi_connect()` |
 | retry count reaches `WIFI_MAX_RETRY` | Set `FAILED`; do not crash or block other tasks |
 | `esp_wifi_connect()` returns error in event handler | Set `FAILED` and log `esp_err_to_name(err)` |
+| NVS WiFi credential key is absent at boot | Use the matching `main/config.h` fallback value |
+| `CFG:wifi:ssid:*` or `CFG:wifi:pwd:*` saves successfully | Reply `CFG:ok`, delay briefly, then soft reboot |
+| NVS WiFi credential write fails | Reply `CFG:err:*`; do not reboot |
 | `ctx->qhWifiDisplay == NULL` | Drop status update; do not crash |
 | display queue full | Drop status update; producer must not block |
 | status text exceeds 8 characters | Shorten the text before merging |
@@ -150,8 +167,12 @@ Only `components/wifi/` should own base WiFi connection APIs.
 
 Hardware check when a board/router is available:
 
-- Set `WIFI_SSID` / `WIFI_PASSWORD` in `main/config.h`.
-- Flash firmware.
+- Set credentials through the PC App or serial CDC commands:
+  `CFG:wifi:ssid:<ssid>` and `CFG:wifi:pwd:<password>`.
+- Confirm the device replies `CFG:ok`, reboots automatically, and then reads
+  the NVS credentials on boot.
+- If NVS credentials are absent, set `WIFI_SSID` / `WIFI_PASSWORD` in
+  `main/config.h` and flash firmware.
 - Confirm OLED transitions through connecting/retry/online states.
 - Confirm wrong credentials lead to `WiFi:FL` and do not break keyboard/HID.
 

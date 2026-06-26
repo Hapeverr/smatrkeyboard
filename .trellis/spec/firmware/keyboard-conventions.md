@@ -62,6 +62,8 @@ ctx->qhKeyboardHid;
 ctx->qhKeyboardStats;
 ctx->qhKeyboardDisplay;
 ctx->qhRgbCommand;
+ctx->qhAiTranslate;       // ai_request_t — translation requests
+ctx->qhCfgCommand;        // cfg_command_t — NVS config writes
 ```
 
 ---
@@ -145,7 +147,71 @@ wear to a high-frequency path.
 
 ---
 
-## 7. Wrong vs Correct
+## 8. VibeCoding Prompt Shortcuts (Fn+9 / Fn+0 / Fn+F10)
+
+> Trigger: competition-stage VibeCoding assist uses three customizable prompt
+> shortcuts. The PC App owns prompt text and persistence; firmware only sends a
+> CDC slot request.
+
+### Fn Action Bindings
+
+```c
+// fn_actions.c — callback table
+{1, 9,  {KC_NO, 0}, fn_action_prompt1},  // Fn+9  -> PROMPT:1
+{1, 10, {KC_NO, 0}, fn_action_prompt2},  // Fn+0  -> PROMPT:2
+{0, 10, {KC_NO, 0}, fn_action_prompt3},  // Fn+F10 -> PROMPT:3
+```
+
+### Contract
+
+- Prompt actions must stay in the existing Fn/action dispatch path.
+- Prompt bindings emit no host HID key (`KC_NO`) and do not auto-press Enter.
+- Firmware sends only `PROMPT:1\n`, `PROMPT:2\n`, or `PROMPT:3\n` through CDC.
+- Long or non-ASCII prompt text belongs in the PC App configuration, not in
+  firmware HID typing code.
+
+---
+
+## 9. Translation Mode (Fn+T / Fn+C)
+
+> Trigger: Fn+T 进入键盘翻译模式，Fn+C 一键剪贴板翻译。
+
+### Fn Action Bindings
+
+```c
+// fn_actions.c — 回调表
+{KC_FN, KC_T, fn_action_translate_mode},     // 进入/退出翻译模式
+{KC_FN, KC_C, fn_action_clipboard_translate}, // 一键剪贴板翻译
+```
+
+### 翻译模式状态机
+
+```
+IDLE →[Fn+T]→ CAPTURING →[Enter]→ SUBMITTED → ai_translate() → IDLE
+                 ↑ [Esc] → IDLE (丢缓冲区)
+```
+
+- **CAPTURING 模式**：按键不进 HID，写入 256 字节本地缓冲区
+- **Fn 层动作不被捕获**：RGB 控制、Fn+T 自身等正常通过
+- **OLED**：翻译模式专占 lines 5-7，display_app 跳过这些行
+
+### 新 Context 队列
+
+```c
+ctx->qhAiTranslate;       // ai_request_t {text[512], caller}
+ctx->qhCfgCommand;        // cfg_command_t {nvs_key, nvs_value}
+```
+
+### HID 打字输出
+
+翻译结果通过 `hid_type_string()` 逐字输出：
+- ASCII → HID Usage ID 映射（US English 布局）
+- 每个字符：key-down → 15ms delay → key-up → 15ms delay
+- 非 ASCII 跳过，全量结果走 CDC `AI:<text>` 备用通道
+
+---
+
+## 10. Wrong vs Correct
 
 ### Wrong: block the scan loop for side-channel feedback
 
@@ -172,4 +238,3 @@ if (key.keycode == KC_FN) {
     continue;
 }
 ```
-
