@@ -45,6 +45,17 @@ void task_cdc(void *pvParameters);
  */
 void cdc_app_send_clip(stSchedCtxTdf *ctx);
 
+/**
+ * @brief Request PC App to paste one configured VibeCoding prompt slot.
+ *
+ * The PC App owns long UTF-8 prompt text. Firmware only sends a compact
+ * command such as "PROMPT:1\n", then the PC App copies and pastes it.
+ *
+ * @param ctx  scheduler context, reserved for future status feedback
+ * @param slot prompt slot number, 1..3
+ */
+void cdc_app_send_prompt(stSchedCtxTdf *ctx, uint8_t slot);
+
 #ifdef __cplusplus
 }
 #endif

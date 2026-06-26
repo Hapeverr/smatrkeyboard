@@ -195,6 +195,21 @@ void cdc_app_send_clip(stSchedCtxTdf *ctx)
     ESP_LOGI(TAG, "CLIP sent, waiting for PC response");
 }
 
+void cdc_app_send_prompt(stSchedCtxTdf *ctx, uint8_t slot)
+{
+    (void)ctx;
+
+    if (slot < 1 || slot > 3) {
+        ESP_LOGW(TAG, "invalid prompt slot: %u", (unsigned)slot);
+        return;
+    }
+
+    char cmd[16];
+    snprintf(cmd, sizeof(cmd), "PROMPT:%u\n", (unsigned)slot);
+    cdc_write_string(cmd);
+    ESP_LOGI(TAG, "PROMPT:%u sent", (unsigned)slot);
+}
+
 void task_cdc(void *pvParameters)
 {
     stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
