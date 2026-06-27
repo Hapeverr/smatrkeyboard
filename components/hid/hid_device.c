@@ -24,11 +24,35 @@
 
 #include "hid_device.h"
 #include "esp_log.h"
+#include "esp_private/usb_phy.h"
 #include "tusb.h"
 #include "class/hid/hid_device.h"   /* tud_hid_ready, tud_hid_report, 回调声明 */
 #include <assert.h>
 
 static const char *TAG = "hid";
+static usb_phy_handle_t s_usb_phy;
+
+static bool hid_usb_phy_init(void)
+{
+    if (s_usb_phy != NULL) {
+        return true;
+    }
+
+    usb_phy_config_t phy_config = {
+        .controller = USB_PHY_CTRL_OTG,
+        .target = USB_PHY_TARGET_INT,
+        .otg_mode = USB_OTG_MODE_DEVICE,
+        .otg_speed = USB_PHY_SPEED_UNDEFINED,
+    };
+
+    esp_err_t err = usb_new_phy(&phy_config, &s_usb_phy);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "usb_new_phy() failed: %s", esp_err_to_name(err));
+        return false;
+    }
+
+    return true;
+}
 
 /* ========================================================================
  * hid_init — 启动 TinyUSB 栈
@@ -50,6 +74,10 @@ void hid_init(void)
 {
     ESP_LOGI(TAG, "initializing USB HID keyboard device");
 
+    if (!hid_usb_phy_init()) {
+        return;
+    }
+
     /*
      * tusb_init() 返回 false 通常意味着 TinyUSB 没在 menuconfig 里打开。
      * 告诉用户去开 CONFIG_TINYUSB_ENABLED。
@@ -61,6 +89,15 @@ void hid_init(void)
     }
 
     ESP_LOGI(TAG, "initialized — waiting for USB host connection");
+}
+
+void hid_usb_task(void)
+{
+    if (!tusb_inited()) {
+        return;
+    }
+
+    tud_task_ext(0, false);
 }
 
 /* ========================================================================

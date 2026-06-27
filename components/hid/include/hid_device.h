@@ -33,6 +33,15 @@ extern "C" {
 void hid_init(void);
 
 /**
+ * @brief Process pending TinyUSB device events.
+ *
+ * TinyUSB does not create the FreeRTOS USB device task for this project. The
+ * app layer must call this periodically from a task so control transfers,
+ * enumeration, HID reports, and CDC traffic are serviced.
+ */
+void hid_usb_task(void);
+
+/**
  * @brief 发送标准引导键盘报告（8 字节，6KRO）
  *
  * 8 字节报告在函数内部拼装，通过 tud_hid_report() 发送。
