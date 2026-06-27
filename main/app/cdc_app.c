@@ -273,6 +273,10 @@ void task_cdc(void *pvParameters)
 
                 /* ── 命令路由 ── */
                 /* CLIP — PC 端可能回传确认（echo），忽略不做处理 */
+                if (strcmp(line, "PING") == 0) {
+                    cdc_write_string("PONG:SmartKB\n");
+                    continue;
+                }
                 if (strcmp(line, "CLIP") == 0) {
                     continue;
                 }
