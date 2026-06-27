@@ -65,6 +65,9 @@ extern "C" {
 /* Scan interval — 5ms per FreeRTOS tick, also serves as debounce. */
 #define KEYBOARD_SCAN_MS  5
 
+/* Delay after driving a row low before reading columns, for matrix settle. */
+#define KEYBOARD_ROW_SETTLE_US  500U
+
 /* ------------------------------------------------------------------------
  * I2C0 Bus — shared by SSD1309 OLED + MPU6050 IMU
  * ------------------------------------------------------------------------ */
@@ -78,6 +81,7 @@ extern "C" {
 /* Device addresses (7-bit). */
 #define OLED_I2C_ADDR      0x3C
 #define MPU6050_I2C_ADDR   0x68
+#define MPU6050_I2C_ALT_ADDR  0x69
 
 /* ------------------------------------------------------------------------
  * Buzzer — LEDC PWM
@@ -89,25 +93,32 @@ extern "C" {
 #define BUZZER_LEDC_MODE   LEDC_LOW_SPEED_MODE
 #define BUZZER_LEDC_FREQ   1000         /* Hz */
 #define BUZZER_LEDC_RES    LEDC_TIMER_8_BIT
+#define SMARTKB_BUZZER_BOOT_TEST       1
+#define BUZZER_BOOT_TEST_FREQ_HZ       4000U
+#define BUZZER_BOOT_TEST_DURATION_MS   200U
+#define BUZZER_BOOT_TEST_DUTY_PERCENT  50U
 
 /* ------------------------------------------------------------------------
  * RGB LED - WS2812B single-wire LED
  * ------------------------------------------------------------------------ */
 
 #define RGB_GPIO                     GPIO_NUM_47
-#define RGB_LED_COUNT                1
+#define RGB_LED_COUNT                (ROW_NUM * COL_NUM)
 #define RGB_RMT_RESOLUTION_HZ        10000000U
 #define RGB_TASK_TICK_MS             20U
 #define RGB_DEFAULT_EFFECT_PERIOD_MS 1000U
-#define RGB_DEFAULT_BRIGHTNESS       32U
+#define RGB_DEFAULT_BRIGHTNESS       13U
 #define RGB_BRIGHTNESS_MAX           255U
+
+/* Temporary hardware bring-up switch: light RGB red at boot without Fn/queue. */
+#define SMARTKB_RGB_BOOT_TEST        1
 
 /* ------------------------------------------------------------------------
  * WiFi Station Configuration (placeholders)
  * ------------------------------------------------------------------------ */
 
-#define WIFI_SSID      "YOUR_SSID"        /* TODO: configure */
-#define WIFI_PASSWORD  "YOUR_PASSWORD"    /* TODO: configure */
+#define WIFI_SSID      "YOUR_WIFI_SSID"        /* TODO: configure */
+#define WIFI_PASSWORD  "YOUR_WIFI_PASSWORD"    /* TODO: configure */
 #define WIFI_MAX_RETRY 5                  /* STA reconnect attempts */
 
 /* ------------------------------------------------------------------------
