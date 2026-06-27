@@ -18,8 +18,10 @@ extern "C" {
 
 /* 开启 HID + CDC 复合设备——键盘 + 串口一根 USB 线两用 */
 #define CFG_TUD_ENABLED           1
+#define CFG_TUSB_OS               OPT_OS_FREERTOS
 #define CFG_TUD_MAX_SPEED         OPT_MODE_DEFAULT_SPEED
 #define CFG_TUSB_RHPORT0_MODE     (OPT_MODE_DEVICE | OPT_MODE_FULL_SPEED)
+#define CFG_TUD_ENDPOINT0_SIZE    64
 #define CFG_TUD_HID               1
 #define CFG_TUD_CDC               1
 

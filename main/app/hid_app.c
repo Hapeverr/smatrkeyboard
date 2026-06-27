@@ -168,6 +168,8 @@ void task_hid(void *pvParameters)
     uint8_t         keycode[6];
 
     while (1) {
+        hid_usb_task();
+
         if (ctx->qhKeyboardHid == NULL) {
             vTaskDelay(pdMS_TO_TICKS(10));
             continue;
@@ -176,6 +178,8 @@ void task_hid(void *pvParameters)
         if (xQueueReceive(ctx->qhKeyboardHid, &event, pdMS_TO_TICKS(10)) != pdTRUE) {
             continue;
         }
+
+        hid_usb_task();
 
         if (event.row >= ROW_NUM || event.col >= COL_NUM) {
             ESP_LOGW(TAG, "drop invalid key event row=%u col=%u",
