@@ -16,7 +16,7 @@ static const char *TAG = "display";
 #define DISPLAY_HW_WIDTH      128
 #define DISPLAY_HW_HEIGHT     64
 #define DISPLAY_CHAR_WIDTH    8
-#define DISPLAY_CHAR_HEIGHT   16
+#define DISPLAY_CHAR_HEIGHT   12
 #define DISPLAY_LINE_HEIGHT   DISPLAY_CHAR_HEIGHT
 #define DISPLAY_LINE_COUNT    (DISPLAY_HEIGHT / DISPLAY_LINE_HEIGHT)
 #define DISPLAY_CHAR_PAGES    (DISPLAY_CHAR_WIDTH / 8)
@@ -83,9 +83,17 @@ void display_init(void)
     ESP_ERROR_CHECK(esp_lcd_new_panel_ssd1309(s_oled_io, &panel_cfg,
                                               &s_oled_panel));
     ESP_ERROR_CHECK(esp_lcd_panel_init(s_oled_panel));
-    ESP_ERROR_CHECK(esp_lcd_panel_invert_color(s_oled_panel, true));
-    // TODO: hardware-verify mirror values for the portrait-mounted OLED.
     ESP_ERROR_CHECK(esp_lcd_panel_mirror(s_oled_panel, false, true));
+    ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(s_oled_panel, true));
+
+    /* Clear GDDRAM to avoid power-on random pixels (black background, white text). */
+    {
+        uint8_t zero_row[128] = {0};
+        for (int page = 0; page < 8; page++) {
+            ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(s_oled_panel,
+                            0, page * 8, DISPLAY_HW_WIDTH, (page + 1) * 8, zero_row));
+        }
+    }
 
     ESP_LOGI(TAG, "initialized (SSD1309 @ 0x%02X, logical %dx%d, hardware %dx%d)",
              OLED_I2C_ADDR, DISPLAY_WIDTH, DISPLAY_HEIGHT,
@@ -148,7 +156,24 @@ esp_err_t display_print_line(uint8_t line, const char *text)
         return ESP_ERR_INVALID_ARG;
     }
 
-    return display_draw_text(0, line * DISPLAY_LINE_HEIGHT, text);
+    /* 空格补齐整行宽度，一次绘制同时实现清行，避免残留乱码 */
+    char padded[DISPLAY_WIDTH / DISPLAY_CHAR_WIDTH + 1];
+    size_t max_chars = DISPLAY_WIDTH / DISPLAY_CHAR_WIDTH;
+    size_t i = 0;
+
+    if (text != NULL) {
+        while (i < max_chars && text[i] != '\0') {
+            padded[i] = text[i];
+            i++;
+        }
+    }
+    while (i < max_chars) {
+        padded[i] = ' ';
+        i++;
+    }
+    padded[max_chars] = '\0';
+
+    return display_draw_text(0, (uint8_t)(line * DISPLAY_LINE_HEIGHT), padded);
 }
 
 esp_err_t display_printf(uint8_t line, const char *format, ...)
