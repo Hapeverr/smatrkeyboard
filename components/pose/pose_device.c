@@ -46,6 +46,7 @@
 #include "esp_err.h"             /* ESP_OK, ESP_ERR_INVALID_ARG, esp_err_to_name */
 #include "esp_log.h"             /* ESP_LOGI, ESP_LOGW, ESP_LOGE */
 #include "i2c_bus.h"             /* i2c_bus_get_handle() — 拿共享 I2C0 总线句柄 */
+#include <stdbool.h>
 #include <stddef.h>              /* NULL, size_t */
 
 /* ---- 日志标签，串口输出显示 "[pose]" ---- */
@@ -59,6 +60,7 @@ static const char *TAG = "pose";
 #define MPU6050_REG_PWR_MGMT_1   0x6B   /**< 电源管理 1：bit6 控制睡眠模式           */
 #define MPU6050_REG_GYRO_CONFIG  0x1B   /**< 陀螺仪配置：bit4-bit3 设量程             */
 #define MPU6050_REG_ACCEL_CONFIG 0x1C   /**< 加速度计配置：bit4-bit3 设量程           */
+#define MPU6050_REG_WHO_AM_I     0x75
 
 /* ====================================================================
  * 配置值（写寄存器用）
@@ -68,6 +70,7 @@ static const char *TAG = "pose";
 #define MPU6050_GYRO_FS_250DPS   0x00   /**< 陀螺仪量程 ±250°/s（FS_SEL = 0）        */
 #define MPU6050_ACCEL_FS_2G      0x00   /**< 加速度计量程 ±2g（AFS_SEL = 0）         */
 #define MPU6050_RAW_FRAME_BYTES  14     /**< 一次读取的连续寄存器字节数               */
+#define MPU6050_WHO_AM_I_VALUE   0x68
 
 /* ====================================================================
  * 静态全局变量
@@ -82,6 +85,8 @@ static const char *TAG = "pose";
  * 初始值为 NULL（C 语言保证），pose_read_all() 会检查它是否非空。
  */
 static i2c_master_dev_handle_t s_mpu6050_dev;
+static bool s_mpu6050_online;
+static uint8_t s_mpu6050_addr = MPU6050_I2C_ADDR;
 
 /* ====================================================================
  * 内部辅助函数（static = 外部不可见）
@@ -152,6 +157,30 @@ static esp_err_t pose_read_regs(uint8_t start_reg, uint8_t *data, size_t len)
                                         I2C0_TIMEOUT_MS);    /* 超时 100ms       */
 }
 
+static esp_err_t pose_select_i2c_address(i2c_master_bus_handle_t bus_handle)
+{
+    const uint8_t addrs[] = {MPU6050_I2C_ADDR, MPU6050_I2C_ALT_ADDR};
+    esp_err_t first_ret = ESP_ERR_NOT_FOUND;
+
+    for (size_t i = 0; i < sizeof(addrs) / sizeof(addrs[0]); i++) {
+        esp_err_t ret = i2c_master_probe(bus_handle, addrs[i],
+                                         I2C0_TIMEOUT_MS);
+        ESP_LOGI(TAG, "I2C probe 0x%02X: %s", addrs[i],
+                 esp_err_to_name(ret));
+        if (ret == ESP_OK) {
+            s_mpu6050_addr = addrs[i];
+            return ESP_OK;
+        }
+        if (i == 0) {
+            first_ret = ret;
+        }
+    }
+
+    ESP_LOGE(TAG, "MPU6050 not found at 0x%02X or 0x%02X",
+             MPU6050_I2C_ADDR, MPU6050_I2C_ALT_ADDR);
+    return first_ret;
+}
+
 /* ====================================================================
  * 公开 API 实现
  * ==================================================================== */
@@ -177,7 +206,17 @@ void pose_init(void)
      *   如果 bus_handle 是 NULL（总线还没初始化）→ 返回 INVALID_STATE → 崩溃
      *   如果 bus_handle 非空                          → 返回 ESP_OK        → 继续
      */
-    ESP_ERROR_CHECK(bus_handle ? ESP_OK : ESP_ERR_INVALID_STATE);
+    if (bus_handle == NULL) {
+        ESP_LOGE(TAG, "I2C bus is not initialized");
+        s_mpu6050_online = false;
+        return;
+    }
+
+    esp_err_t ret = pose_select_i2c_address(bus_handle);
+    if (ret != ESP_OK) {
+        s_mpu6050_online = false;
+        return;
+    }
 
     /* ---- 步骤 2：注册 MPU6050 设备（只做一次） ---- */
     if (s_mpu6050_dev == NULL) {
@@ -189,7 +228,7 @@ void pose_init(void)
          */
         i2c_device_config_t dev_cfg = {
             .dev_addr_length = I2C_ADDR_BIT_LEN_7,
-            .device_address = MPU6050_I2C_ADDR,
+            .device_address = s_mpu6050_addr,
             .scl_speed_hz = I2C0_CLK_SPEED,
         };
         /*
@@ -200,17 +239,55 @@ void pose_init(void)
          *
          * 之后所有 I2C 读写都通过 s_mpu6050_dev，不再需要 bus_handle。
          */
-        ESP_ERROR_CHECK(i2c_master_bus_add_device(bus_handle, &dev_cfg,
-                                                  &s_mpu6050_dev));
+        ret = i2c_master_bus_add_device(bus_handle, &dev_cfg, &s_mpu6050_dev);
+        if (ret != ESP_OK) {
+            ESP_LOGE(TAG, "MPU6050 add device failed: %s",
+                     esp_err_to_name(ret));
+            s_mpu6050_online = false;
+            return;
+        }
+    }
+
+    uint8_t who_am_i = 0;
+    ret = pose_read_regs(MPU6050_REG_WHO_AM_I, &who_am_i, sizeof(who_am_i));
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "MPU6050 WHO_AM_I read failed: %s", esp_err_to_name(ret));
+        s_mpu6050_online = false;
+        return;
+    }
+    ESP_LOGI(TAG, "MPU6050 WHO_AM_I: 0x%02X", who_am_i);
+    if (who_am_i != MPU6050_WHO_AM_I_VALUE) {
+        ESP_LOGE(TAG, "unexpected WHO_AM_I 0x%02X, expected 0x%02X",
+                 who_am_i, MPU6050_WHO_AM_I_VALUE);
+        s_mpu6050_online = false;
+        return;
     }
 
     /* ---- 步骤 3-5：写寄存器配置芯片 ---- */
-    ESP_ERROR_CHECK(pose_write_reg(MPU6050_REG_PWR_MGMT_1, MPU6050_PWR_WAKE));
-    ESP_ERROR_CHECK(pose_write_reg(MPU6050_REG_ACCEL_CONFIG, MPU6050_ACCEL_FS_2G));
-    ESP_ERROR_CHECK(pose_write_reg(MPU6050_REG_GYRO_CONFIG, MPU6050_GYRO_FS_250DPS));
+    ret = pose_write_reg(MPU6050_REG_PWR_MGMT_1, MPU6050_PWR_WAKE);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "MPU6050 wake failed: %s", esp_err_to_name(ret));
+        s_mpu6050_online = false;
+        return;
+    }
 
+    ret = pose_write_reg(MPU6050_REG_ACCEL_CONFIG, MPU6050_ACCEL_FS_2G);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "MPU6050 accel config failed: %s", esp_err_to_name(ret));
+        s_mpu6050_online = false;
+        return;
+    }
+
+    ret = pose_write_reg(MPU6050_REG_GYRO_CONFIG, MPU6050_GYRO_FS_250DPS);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "MPU6050 gyro config failed: %s", esp_err_to_name(ret));
+        s_mpu6050_online = false;
+        return;
+    }
+
+    s_mpu6050_online = true;
     ESP_LOGI(TAG, "initialized (MPU6050 @ 0x%02X, +/-2g, +/-250dps)",
-             MPU6050_I2C_ADDR);
+             s_mpu6050_addr);
 }
 
 /**
@@ -231,7 +308,7 @@ esp_err_t pose_read_all(pose_raw_data_t *raw)
         return ESP_ERR_INVALID_ARG;
     }
     /* ---- 状态校验：pose_init() 必须已经调过 ---- */
-    if (s_mpu6050_dev == NULL) {
+    if (s_mpu6050_dev == NULL || !s_mpu6050_online) {
         return ESP_ERR_INVALID_STATE;
     }
 

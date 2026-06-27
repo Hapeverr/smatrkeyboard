@@ -37,6 +37,7 @@
 #include "esp_log.h"
 #include "esp_err.h"
 #include "driver/gpio.h"
+#include "esp_rom_sys.h"
 #include <assert.h>
 #include <string.h>
 
@@ -179,6 +180,7 @@ void keyboard_scan(void)
      */
     for (int r = 0; r < ROW_NUM; r++) {
         gpio_set_level(rows[r], 0);          // 拉低当前行（激活）
+        esp_rom_delay_us(KEYBOARD_ROW_SETTLE_US);
 
         key_val[r] = 0;                      // 清空当前行 bitmap，逐列往里填
         for (int c = 0; c < COL_NUM; c++) {
