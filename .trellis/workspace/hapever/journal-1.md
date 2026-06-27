@@ -977,3 +977,36 @@ Redesigned the SmartKB PC App WebUI as a soft watercolor dashboard, bundled stat
 ### Next Steps
 
 - None - task complete
+
+
+## Session 27: OLED debug: fix display init, font, layout, and translate status
+
+**Date**: 2026-06-27
+**Task**: OLED debug: fix display init, font, layout, and translate status
+**Branch**: `main`
+
+### Summary
+
+Fixed SSD1309 OLED not lighting up (missing DISP_ON), changed font from 8x16 to 8x12, switched to black-background white-text, unified display layout to single 5-line screen (lines 5-9), simplified translate_app to status-only display on line 0, fixed CLIP status messages overwriting WiFi line, removed keyboard capture during translate mode.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c193dc5` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
