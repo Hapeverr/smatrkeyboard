@@ -11,5 +11,7 @@
     "--background-index",
     "--query-driver=**",
     "--compile-commands-dir=d:\\a_colleage\\smatrkeyboard\\build"
-  ]
+  ],
+  "idf.flashType": "UART",
+  "idf.portWin": "COM20"
 }

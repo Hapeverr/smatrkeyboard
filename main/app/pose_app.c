@@ -138,6 +138,7 @@ void task_pose(void *pvParameters)
      */
     stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
     pose_raw_data_t raw;      /* 栈上分配，每轮循环复用 */
+    uint8_t read_fail_log_divider = 0;
 
     /* 蜂鸣器冷却计数器：发完命令后倒计数，避免每 50ms 重复触发
      * 60 轮 × 50ms = 3000ms = 3 秒冷却 */
@@ -149,6 +150,8 @@ void task_pose(void *pvParameters)
         /* ---- ① 读 MPU6050 原始数据 ---- */
         esp_err_t ret = pose_read_all(&raw);
         if (ret == ESP_OK) {
+            read_fail_log_divider = 0;
+
             /* ---- ② 计算角度 ---- */
             pose_data_t pose = pose_from_raw(&raw);
 
@@ -187,7 +190,10 @@ void task_pose(void *pvParameters)
         else 
         {
             /* ---- ④ 读失败：打日志，继续下一轮 ---- */
-            ESP_LOGW(TAG, "read failed: %s", esp_err_to_name(ret));
+            if (read_fail_log_divider == 0) {
+                ESP_LOGW(TAG, "read failed: %s", esp_err_to_name(ret));
+            }
+            read_fail_log_divider = (uint8_t)((read_fail_log_divider + 1U) % 20U);
         }
 
         /*

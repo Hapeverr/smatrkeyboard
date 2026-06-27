@@ -29,6 +29,12 @@ void rgb_init(void)
                                              &s_led_strip));
     ESP_ERROR_CHECK(rgb_off());
 
+#if SMARTKB_RGB_BOOT_TEST
+    ESP_ERROR_CHECK(rgb_set_brightness(RGB_DEFAULT_BRIGHTNESS));
+    ESP_ERROR_CHECK(rgb_set_rgb(255, 0, 0));
+    ESP_LOGW(TAG, "temporary RGB boot test enabled: solid red on GPIO %d", RGB_GPIO);
+#endif
+
     ESP_LOGI(TAG, "initialized WS2812B on GPIO %d", RGB_GPIO);
 }
 
@@ -49,16 +55,19 @@ esp_err_t rgb_set_color(rgb_color_t color)
         return ESP_ERR_INVALID_STATE;
     }
 
-    esp_err_t err = led_strip_set_pixel(s_led_strip, 0,
-                                        scale_channel(color.red),
-                                        scale_channel(color.green),
-                                        scale_channel(color.blue));
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "set pixel failed (%s)", esp_err_to_name(err));
-        return err;
+    for (uint16_t i = 0; i < RGB_LED_COUNT; i++) {
+        esp_err_t err = led_strip_set_pixel(s_led_strip, i,
+                                            scale_channel(color.red),
+                                            scale_channel(color.green),
+                                            scale_channel(color.blue));
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "set pixel %u failed (%s)", (unsigned)i,
+                     esp_err_to_name(err));
+            return err;
+        }
     }
 
-    err = led_strip_refresh(s_led_strip);
+    esp_err_t err = led_strip_refresh(s_led_strip);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "refresh failed (%s)", esp_err_to_name(err));
     }
