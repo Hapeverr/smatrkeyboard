@@ -14,6 +14,12 @@
 #include "rgb_app.h"
 #include "cdc_app.h"
 #include "translate_app.h"
+#include "nvs_flash.h"
+#include "nvs.h"
+
+#define NVS_KEY_COLOR_IDX   "rgb_color"
+#define NVS_KEY_BRIGHT_IDX  "rgb_bright"
+#define NVS_KEY_EFFECT_IDX  "rgb_effect"
 
 static const char *TAG = "fn_actions";
 
@@ -22,7 +28,7 @@ static const char *TAG = "fn_actions";
  * ======================================================================== */
 
 static uint8_t s_brightness_idx = 1;   /* 默认 20% = 51/255，接近旧 32 的观感 */
-static uint8_t s_color_idx     = 0;   /* 当前颜色在 s_color_palette[] 的下标 */
+static uint8_t s_color_idx     = 7;   /* 默认粉色 */
 static uint8_t s_effect_idx    = 0;   /* 当前效果在 s_effect_cycle[] 的下标 */
 
 /* 亮度 10 档：10% 20% … 100%，映射到 0~255 */
@@ -56,6 +62,9 @@ static const rgb_effect_t s_effect_cycle[4] = {
  * 颜色轮换/亮度/效果三个动作最终都调这个函数。
  * ======================================================================== */
 
+static void rgb_state_save(void);
+static void rgb_state_load(void);
+
 static void apply_rgb_state(stSchedCtxTdf *ctx)
 {
     if (ctx == NULL || ctx->qhRgbCommand == NULL) {
@@ -84,6 +93,96 @@ static void apply_rgb_state(stSchedCtxTdf *ctx)
     }
 
     (void)rgb_send_command(ctx->qhRgbCommand, &cmd, 0);
+    rgb_state_save();
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+ * NVS 持久化：保存/恢复三个索引
+ * ════════════════════════════════════════════════════════════════════════ */
+
+static void rgb_state_save(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_PARTITION_NAME, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+
+    nvs_set_u8(h, NVS_KEY_COLOR_IDX,  s_color_idx);
+    nvs_set_u8(h, NVS_KEY_BRIGHT_IDX, s_brightness_idx);
+    nvs_set_u8(h, NVS_KEY_EFFECT_IDX, s_effect_idx);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static void rgb_state_load(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_PARTITION_NAME, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+
+    uint8_t v;
+    if (nvs_get_u8(h, NVS_KEY_COLOR_IDX, &v) == ESP_OK)  s_color_idx     = v % 8;
+    if (nvs_get_u8(h, NVS_KEY_BRIGHT_IDX, &v) == ESP_OK) s_brightness_idx = v % 10;
+    if (nvs_get_u8(h, NVS_KEY_EFFECT_IDX, &v) == ESP_OK) s_effect_idx    = v % 4;
+
+    nvs_close(h);
+}
+
+void fn_actions_restore_rgb(stSchedCtxTdf *ctx)
+{
+    rgb_state_load();
+    apply_rgb_state(ctx);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+ * WebUI / CDC 路径入口 —— 更新共享状态后统一走 apply_rgb_state
+ * ════════════════════════════════════════════════════════════════════════ */
+
+static uint8_t find_closest_palette_idx(uint8_t r, uint8_t g, uint8_t b)
+{
+    uint8_t  best      = 0;
+    uint32_t best_dist = 0xFFFFFFFF;
+
+    for (uint8_t i = 0; i < 8; i++) {
+        int dr = (int)r - (int)s_color_palette[i].red;
+        int dg = (int)g - (int)s_color_palette[i].green;
+        int db = (int)b - (int)s_color_palette[i].blue;
+        uint32_t dist = (uint32_t)(dr * dr + dg * dg + db * db);
+        if (dist < best_dist) {
+            best_dist = dist;
+            best      = i;
+        }
+    }
+
+    return best;
+}
+
+void fn_actions_rgb_set_color(stSchedCtxTdf *ctx, uint8_t r, uint8_t g, uint8_t b)
+{
+    s_color_idx = find_closest_palette_idx(r, g, b);
+    apply_rgb_state(ctx);
+}
+
+void fn_actions_rgb_set_effect(stSchedCtxTdf *ctx, rgb_effect_t effect)
+{
+    for (uint8_t i = 0; i < 4; i++) {
+        if (s_effect_cycle[i] == effect) {
+            s_effect_idx = i;
+            break;
+        }
+    }
+    apply_rgb_state(ctx);
+}
+
+void fn_actions_rgb_set_brightness(stSchedCtxTdf *ctx, uint8_t level)
+{
+    /* WebUI 发 0~10，映射到内部 0~9 */
+    if (level > 10) {
+        level = 10;
+    }
+    s_brightness_idx = (level * 9U) / 10U;
+    apply_rgb_state(ctx);
 }
 
 /* ========================================================================
@@ -216,9 +315,9 @@ const fn_binding_t fn_bindings[] = {
     {4, 3,  {KC_NO, 0}, fn_action_clipboard_translate},  /* Fn+C  剪贴板翻译  */
     {2, 5,  {KC_NO, 0}, fn_action_translate_mode},       /* Fn+T  键盘翻译模式 */
 
-    /* F 区：亮度调节 */
-    {0, 11, {KC_NO, 0}, fn_action_brightness_up},    /* Fn+F11  增亮 */
-    {0, 12, {KC_NO, 0}, fn_action_brightness_down},  /* Fn+F12  减暗 */
+    /* 加减号：亮度调节 */
+    {1, 11, {KC_NO, 0}, fn_action_brightness_down},  /* Fn+-  减暗 */
+    {1, 12, {KC_NO, 0}, fn_action_brightness_up},    /* Fn+=  增亮 */
 };
 
 const uint8_t FN_BINDING_COUNT = sizeof(fn_bindings) / sizeof(fn_bindings[0]);

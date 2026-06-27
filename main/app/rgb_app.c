@@ -1,4 +1,5 @@
 #include "rgb_app.h"
+#include "fn_actions.h"
 
 static const char *TAG = "rgb";
 
@@ -144,6 +145,9 @@ void task_rgb(void *pvParameters)
 {
     stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
     ESP_LOGI(TAG, "task running");
+
+    /* 从 NVS 恢复上次保存的 RGB 状态 */
+    fn_actions_restore_rgb(ctx);
 
     rgb_command_t cmd;
     rgb_effect_state_t state = {0};

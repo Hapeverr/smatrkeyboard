@@ -14,7 +14,6 @@
 
 #include "hid_app.h"     /* bsp_system.h → FreeRTOS / config / hid_device */
 #include "keymap.h"      /* keymap_get() + keycode_name() + key/modifier macros */
-#include "rgb_app.h"     /* rgb_send_command() — set_fn_layer_rgb 使用 */
 #include "fn_actions.h"  /* fn_binding_t, fn_bindings[], fn_find_binding() */
 
 
@@ -36,8 +35,6 @@ static const bool DEBUG_REPORT = false;
  * static = 只在本文件可见，外部无法窜改。
  * ======================================================================== */
 static bool pressed_matrix[ROW_NUM][COL_NUM];   /* 6×17，102 个 bool */
-static bool s_fn_action_since_press;
-
 /* ════════════════════════════════════════════════════════════════════════
  * Fn 层辅助函数
  *
@@ -126,29 +123,6 @@ static void build_hid_report(uint8_t *modifier, uint8_t keycode[6])
 }
 
 /* ════════════════════════════════════════════════════════════════════════
- * Fn 指示灯状态机
- * ════════════════════════════════════════════════════════════════════════ */
-
-static void set_fn_layer_rgb(stSchedCtxTdf *ctx, bool active)
-{
-    if (ctx == NULL || ctx->qhRgbCommand == NULL) {
-        return;
-    }
-
-    if (active) {
-        s_fn_action_since_press = false;
-    } else if (s_fn_action_since_press) {
-        /* 松 Fn 前已经触发过动作，不要灭灯覆盖 */
-        return;
-    }
-
-    rgb_command_t cmd = active
-        ? rgb_make_solid(rgb_make_color(0, 0, 255), RGB_DEFAULT_BRIGHTNESS)
-        : rgb_make_off();
-    (void)rgb_send_command(ctx->qhRgbCommand, &cmd, 0);
-}
-
-/* ════════════════════════════════════════════════════════════════════════
  * HID 任务入口
  * ════════════════════════════════════════════════════════════════════════ */
 
@@ -189,20 +163,13 @@ void task_hid(void *pvParameters)
 
         pressed_matrix[event.row][event.col] = event.pressed;
 
-        smartkb_key_t physical_key = keymap_get(event.row, event.col);
         smartkb_key_t key = effective_key_for_position(event.row, event.col);
-
-        /* Fn 键本身：管理指示灯状态 */
-        if (physical_key.keycode == KC_FN) {
-            set_fn_layer_rgb(ctx, event.pressed);
-        }
 
         /* Fn 层按下事件 → 执行绑定的本地动作回调 */
         if (event.pressed && fn_layer_active()) {
             const fn_binding_t *binding = fn_find_binding(event.row, event.col);
             if (binding != NULL && binding->action_cb != NULL) {
                 binding->action_cb(ctx);
-                s_fn_action_since_press = true;
             }
         }
 

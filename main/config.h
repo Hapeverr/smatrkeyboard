@@ -111,7 +111,7 @@ extern "C" {
 #define RGB_BRIGHTNESS_MAX           255U
 
 /* Temporary hardware bring-up switch: light RGB red at boot without Fn/queue. */
-#define SMARTKB_RGB_BOOT_TEST        1
+#define SMARTKB_RGB_BOOT_TEST        0
 
 /* ------------------------------------------------------------------------
  * WiFi Station Configuration (placeholders)

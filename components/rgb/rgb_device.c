@@ -30,9 +30,9 @@ void rgb_init(void)
     ESP_ERROR_CHECK(rgb_off());
 
 #if SMARTKB_RGB_BOOT_TEST
-    ESP_ERROR_CHECK(rgb_set_brightness(RGB_DEFAULT_BRIGHTNESS));
-    ESP_ERROR_CHECK(rgb_set_rgb(255, 0, 0));
-    ESP_LOGW(TAG, "temporary RGB boot test enabled: solid red on GPIO %d", RGB_GPIO);
+    ESP_ERROR_CHECK(rgb_set_brightness(51));
+    ESP_ERROR_CHECK(rgb_set_rgb(255, 0, 128));
+    ESP_LOGW(TAG, "temporary RGB boot test enabled: pink (20%%) on GPIO %d", RGB_GPIO);
 #endif
 
     ESP_LOGI(TAG, "initialized WS2812B on GPIO %d", RGB_GPIO);

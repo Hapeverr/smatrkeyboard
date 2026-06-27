@@ -18,6 +18,7 @@
 #include "display_device.h"
 #include "rgb_app.h"
 #include "cfg_app.h"
+#include "fn_actions.h"
 #include "esp_system.h"
 
 static const char *TAG = "cdc";
@@ -77,23 +78,22 @@ static void route_rgb_command(stSchedCtxTdf *ctx, const char *payload)
         return;
     }
 
-    rgb_command_t cmd = rgb_make_off();
-
-    /* RGB:255,128,0 → 颜色值 */
+    /* RGB:255,128,0 → 颜色值：匹配调色板后走 apply_rgb_state */
     if (payload[0] >= '0' && payload[0] <= '9') {
         int r = 0, g = 0, b = 0;
         if (sscanf(payload, "%d,%d,%d", &r, &g, &b) == 3) {
-            cmd = rgb_make_solid(rgb_make_color(
-                (uint8_t)(r > 255 ? 255 : (r < 0 ? 0 : r)),
-                (uint8_t)(g > 255 ? 255 : (g < 0 ? 0 : g)),
-                (uint8_t)(b > 255 ? 255 : (b < 0 ? 0 : b))),
-                RGB_DEFAULT_BRIGHTNESS);
+            fn_actions_rgb_set_color(ctx,
+                (uint8_t)(r < 0 ? 0 : (r > 255 ? 255 : r)),
+                (uint8_t)(g < 0 ? 0 : (g > 255 ? 255 : g)),
+                (uint8_t)(b < 0 ? 0 : (b > 255 ? 255 : b)));
         }
+        return;
     }
+
     /* RGB:effect:xxx → 效果切换 */
-    else if (strncmp(payload, "effect:", 7) == 0) {
+    if (strncmp(payload, "effect:", 7) == 0) {
         const char *effect_str = payload + 7;
-        rgb_effect_t effect = RGB_EFFECT_OFF;
+        rgb_effect_t effect;
         if (strcmp(effect_str, "solid") == 0) {
             effect = RGB_EFFECT_SOLID;
         } else if (strcmp(effect_str, "breath") == 0) {
@@ -106,26 +106,18 @@ static void route_rgb_command(stSchedCtxTdf *ctx, const char *payload)
             ESP_LOGW(TAG, "unknown RGB effect: %s", effect_str);
             return;
         }
-        cmd = rgb_make_off();
-        cmd.effect = effect;
-        cmd.brightness = RGB_DEFAULT_BRIGHTNESS;
-        cmd.period_ms = RGB_DEFAULT_EFFECT_PERIOD_MS;
-    }
-    /* RGB:bright:0~10 → 亮度调节 */
-    else if (strncmp(payload, "bright:", 7) == 0) {
-        int bright_raw = atoi(payload + 7);
-        if (bright_raw < 0) bright_raw = 0;
-        if (bright_raw > 10) bright_raw = 10;
-        cmd = rgb_make_off();
-        cmd.effect = RGB_EFFECT_SOLID;
-        cmd.brightness = (uint8_t)(((uint32_t)bright_raw * 255U) / 10U);
-    }
-    else {
-        ESP_LOGW(TAG, "unparseable RGB payload: %s", payload);
+        fn_actions_rgb_set_effect(ctx, effect);
         return;
     }
 
-    (void)rgb_send_command(ctx->qhRgbCommand, &cmd, 0);
+    /* RGB:bright:0~10 → 亮度调节 */
+    if (strncmp(payload, "bright:", 7) == 0) {
+        int level = atoi(payload + 7);
+        fn_actions_rgb_set_brightness(ctx, (uint8_t)(level < 0 ? 0 : (level > 10 ? 10 : level)));
+        return;
+    }
+
+    ESP_LOGW(TAG, "unparseable RGB payload: %s", payload);
 }
 
 static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
