@@ -41,6 +41,37 @@ extern const uint8_t FN_BINDING_COUNT;
  */
 const fn_binding_t *fn_find_binding(uint8_t row, uint8_t col);
 
+/**
+ * @brief 从 NVS 恢复上次的 RGB 状态（颜色/亮度/效果）并应用
+ *
+ * 首次上电（NVS 空）使用默认值：粉色 20% 常亮。
+ * 应在 task_rgb 启动时调用一次。
+ */
+void fn_actions_restore_rgb(stSchedCtxTdf *ctx);
+
+/**
+ * @brief WebUI / CDC 路径设置 RGB 颜色（找最近调色板色）
+ * @param ctx 调度上下文
+ * @param r,g,b 目标颜色 0~255
+ *
+ * 自动匹配 s_color_palette 中最接近的颜色，应用并写入 NVS。
+ */
+void fn_actions_rgb_set_color(stSchedCtxTdf *ctx, uint8_t r, uint8_t g, uint8_t b);
+
+/**
+ * @brief WebUI / CDC 路径设置 RGB 效果
+ * @param ctx    调度上下文
+ * @param effect 目标效果（RGB_EFFECT_SOLID/BLINK/BREATH/OFF）
+ */
+void fn_actions_rgb_set_effect(stSchedCtxTdf *ctx, rgb_effect_t effect);
+
+/**
+ * @brief WebUI / CDC 路径设置 RGB 亮度
+ * @param ctx   调度上下文
+ * @param level 0~10（映射到内部 10 档亮度表）
+ */
+void fn_actions_rgb_set_brightness(stSchedCtxTdf *ctx, uint8_t level);
+
 #ifdef __cplusplus
 }
 #endif
