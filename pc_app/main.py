@@ -58,6 +58,10 @@ WEB_PORT = 8520
 SCAN_INTERVAL = 1.0      # COM port scan interval (seconds)
 READ_TIMEOUT = 0.1        # serial read timeout
 LINE_BUF_MAX = 512        # max bytes per line
+HANDSHAKE_TIMEOUT = 0.4   # SmartKB CDC handshake timeout
+SMARTKB_PING = "PING\n"
+SMARTKB_PONG = "PONG:SmartKB"
+SERIAL_PORT_OVERRIDE_KEY = "serial_port_override"
 PROMPT_SLOT_COUNT = 3
 PASTE_RESTORE_DELAY = 0.8
 
@@ -76,6 +80,7 @@ g_write_queue: queue.Queue = queue.Queue()
 g_connected = False
 g_port_name = ""
 g_last_wifi_status = "--"
+g_serial_port_override = ""
 g_app: FastAPI | None = None  # set after FastAPI init
 g_tray = None  # pystray.Icon, set after tray setup
 g_prompt_lock = threading.Lock()
@@ -84,24 +89,27 @@ g_prompts = DEFAULT_PROMPTS.copy()
 
 def load_config():
     """Load PC App local config from JSON."""
-    global g_prompts
+    global g_prompts, g_serial_port_override
 
     if not CONFIG_FILE.exists():
         return
 
     try:
-        data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        data = read_config_data()
         prompts = data.get("prompts", [])
-        if not isinstance(prompts, list):
-            return
 
-        merged = DEFAULT_PROMPTS.copy()
-        for idx in range(min(PROMPT_SLOT_COUNT, len(prompts))):
-            if isinstance(prompts[idx], str):
-                merged[idx] = prompts[idx]
+        if isinstance(prompts, list):
+            merged = DEFAULT_PROMPTS.copy()
+            for idx in range(min(PROMPT_SLOT_COUNT, len(prompts))):
+                if isinstance(prompts[idx], str):
+                    merged[idx] = prompts[idx]
 
-        with g_prompt_lock:
-            g_prompts = merged
+            with g_prompt_lock:
+                g_prompts = merged
+
+        port_override = data.get(SERIAL_PORT_OVERRIDE_KEY, "")
+        if isinstance(port_override, str):
+            g_serial_port_override = port_override.strip()
     except Exception as e:
         logger.warning(f"Failed to load config: {e}")
 
@@ -109,9 +117,24 @@ def load_config():
 def save_config():
     """Persist PC App local config to JSON."""
     with g_prompt_lock:
-        data = {"prompts": g_prompts.copy()}
+        data = read_config_data()
+        data["prompts"] = g_prompts.copy()
+        data[SERIAL_PORT_OVERRIDE_KEY] = g_serial_port_override
 
     write_config_data(data)
+
+
+def read_config_data() -> dict:
+    """Read PC App config and return an object, preserving unknown fields."""
+    if not CONFIG_FILE.exists():
+        return {}
+
+    try:
+        data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception as e:
+        logger.warning(f"Failed to read config: {e}")
+        return {}
 
 
 def write_config_data(data: dict):
@@ -190,11 +213,80 @@ def paste_prompt_slot(slot: int) -> bool:
 # Serial Monitor Thread
 # ═══════════════════════════════════════════════════════════
 
-def find_esp32_port() -> str | None:
-    """Scan COM ports for ESP32 by VID:PID match."""
+def smartkb_handshake(ser: serial.Serial) -> bool:
+    """Return true when an open serial port responds as SmartKB CDC."""
+    deadline = time.monotonic() + HANDSHAKE_TIMEOUT
+    line_buf = bytearray()
+
+    try:
+        ser.reset_input_buffer()
+        ser.reset_output_buffer()
+        ser.write(SMARTKB_PING.encode("ascii"))
+    except (serial.SerialException, OSError) as e:
+        logger.info(f"Handshake write failed on {ser.port}: {e}")
+        return False
+
+    while time.monotonic() < deadline:
+        try:
+            data = ser.read(ser.in_waiting or 1)
+        except (serial.SerialException, OSError) as e:
+            logger.info(f"Handshake read failed on {ser.port}: {e}")
+            return False
+
+        if not data:
+            continue
+
+        for b in data:
+            if b == ord('\n'):
+                line = bytes(line_buf).decode("utf-8", errors="replace").strip()
+                line_buf.clear()
+                if line == SMARTKB_PONG:
+                    return True
+            elif len(line_buf) < LINE_BUF_MAX:
+                line_buf.append(b)
+
+    return False
+
+
+def open_verified_smartkb_port(port_name: str) -> serial.Serial | None:
+    """Open a candidate port and keep it only if the SmartKB handshake passes."""
+    try:
+        ser = serial.Serial(port_name, BAUDRATE, timeout=READ_TIMEOUT)
+    except (serial.SerialException, OSError) as e:
+        logger.info(f"Skipping unavailable port {port_name}: {e}")
+        return None
+
+    if smartkb_handshake(ser):
+        return ser
+
+    logger.info(f"Port {port_name} did not answer SmartKB handshake")
+    try:
+        ser.close()
+    except Exception:
+        pass
+    return None
+
+
+def iter_candidate_ports() -> list[str]:
+    """Return manual override first, then Espressif VID/PID candidates."""
+    candidates: list[str] = []
+    if g_serial_port_override:
+        candidates.append(g_serial_port_override)
+
     for port in serial.tools.list_ports.comports():
         if port.vid == ESP_VID and port.pid == ESP_PID:
-            return port.device
+            if port.device not in candidates:
+                candidates.append(port.device)
+
+    return candidates
+
+
+def find_esp32_port() -> serial.Serial | None:
+    """Find and open the SmartKB CDC port using PING/PONG detection."""
+    for port_name in iter_candidate_ports():
+        ser = open_verified_smartkb_port(port_name)
+        if ser is not None:
+            return ser
     return None
 
 
@@ -207,18 +299,13 @@ def serial_monitor_loop():
     while True:
         # ── Not connected: scan for ESP32 ──
         if g_serial is None or not g_serial.is_open:
-            port = find_esp32_port()
-            if port:
-                try:
-                    g_serial = serial.Serial(port, BAUDRATE, timeout=READ_TIMEOUT)
-                    g_connected = True
-                    g_port_name = port
-                    line_buf.clear()
-                    print(f"[SmartKB] 已连接 {port}")
-                except Exception as e:
-                    print(f"[SmartKB] 连接失败 {port}: {e}")
-                    g_serial = None
-                    g_connected = False
+            ser = find_esp32_port()
+            if ser:
+                g_serial = ser
+                g_connected = True
+                g_port_name = ser.port or ""
+                line_buf.clear()
+                print(f"[SmartKB] 已连接 {g_port_name}")
             else:
                 g_connected = False
                 g_port_name = ""
@@ -266,6 +353,9 @@ def serial_monitor_loop():
 def handle_esp32_message(line: str):
     """Parse and respond to ESP32 CDC commands."""
     global g_last_wifi_status
+
+    if line == SMARTKB_PONG:
+        return
 
     if line == "CLIP":
         # ESP32 requests clipboard content
@@ -330,6 +420,7 @@ def create_app() -> FastAPI:
         return {
             "connected": g_connected,
             "port": g_port_name,
+            "port_override": g_serial_port_override,
             "wifi": g_last_wifi_status,
         }
 
