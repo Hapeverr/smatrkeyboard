@@ -118,6 +118,29 @@ cdc_app.c     (app task — 行解析 + 命令路由)
   briefly for the CDC response to transmit, then call `esp_restart()` so the
   WiFi driver reads the new NVS credentials during boot.
 
+### Port Detection Handshake
+
+The PC App must not treat the first Espressif VID/PID serial port as SmartKB.
+Debug UART adapters, `idf.py monitor`, or other ESP devices may share similar
+enumeration metadata.
+
+Handshake:
+
+```text
+PC App -> ESP32: PING
+ESP32  -> PC App: PONG:SmartKB
+```
+
+Contracts:
+
+- Firmware replies `PONG:SmartKB\n` to `PING\n` in `cdc_app.c`.
+- `PING` is a CDC protocol command only; it must not route to RGB, CFG, AI, or
+  other app queues.
+- PC App may try an optional manual COM-port override first, but that port must
+  still pass the same handshake.
+- Busy, unavailable, or non-responsive candidate ports are closed/skipped and
+  must not mark SmartKB connected.
+
 ---
 
 ## 4. Validation & Error Matrix
@@ -137,6 +160,10 @@ cdc_app.c     (app task — 行解析 + 命令路由)
 | NVS write fails | Reply `CFG:err:<reason>\n`; do not retry |
 | WiFi CFG NVS write succeeds | Reply `CFG:ok\n`; short delay; soft reboot |
 | API CFG NVS write succeeds | Reply `CFG:ok\n`; do not reboot |
+| PC App sends `PING` | Reply `PONG:SmartKB\n`; do not route to other queues |
+| Candidate serial port is busy or unavailable | PC App skips it and keeps scanning |
+| Candidate serial port does not reply `PONG:SmartKB` | PC App closes it and tries the next candidate |
+| Manual PC App serial override is configured | Try it first, but still require `PONG:SmartKB` |
 | PC App sends `REBOOT` | Reply `BYE\n`; short delay; soft reboot |
 | WiFi status changes | Firmware sends `STATE:<status>\n`; PC App stores the payload as-is |
 
@@ -193,6 +220,16 @@ PC App clipboard/paste path.
 
 ---
 
+### Port Detection Tests Required
+
+- `PING` returns `PONG:SmartKB` over CDC.
+- PC App skips unavailable or busy candidate ports without crashing.
+- PC App closes candidate ports that do not return `PONG:SmartKB`.
+- A configured manual COM-port override is tried first but still requires the
+  handshake before connected state becomes true.
+
+---
+
 ## 7. Wrong vs Correct
 
 ### Wrong: CDC task calls device API directly
@@ -235,4 +272,18 @@ hid_type_string("long UTF-8 prompt text");
 
 ```c
 cdc_app_send_prompt(ctx, 1);
+```
+
+### Wrong: identify SmartKB only by VID/PID
+
+```python
+if port.vid == ESP_VID and port.pid == ESP_PID:
+    return port.device
+```
+
+### Correct: require the CDC handshake
+
+```python
+ser.write(b"PING\n")
+assert read_line(ser) == "PONG:SmartKB"
 ```
