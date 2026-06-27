@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 26
-- **Last Active**: 2026-06-26
+- **Total Sessions**: 27
+- **Last Active**: 2026-06-27
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~979 | Active |
+| `journal-1.md` | ~1012 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 27 | 2026-06-27 | OLED debug: fix display init, font, layout, and translate status | `c193dc5` | `main` |
 | 26 | 2026-06-26 | WebUI dashboard redesign and PC App packaging | `14a08ce`, `7321031`, `0f45008` | `feat-keyboard-optimization` |
 | 25 | 2026-06-26 | Final audit cleanup | `3e4e4be` | `feat-keyboard-optimization` |
 | 24 | 2026-06-26 | VibeCoding Prompt Shortcuts | `366d833` | `feat-keyboard-optimization` |
