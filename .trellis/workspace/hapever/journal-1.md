@@ -1010,3 +1010,36 @@ Fixed SSD1309 OLED not lighting up (missing DISP_ON), changed font from 8x16 to 
 ### Next Steps
 
 - None - task complete
+
+
+## Session 28: Native USB CDC port separation
+
+**Date**: 2026-06-27
+**Task**: Native USB CDC port separation
+**Branch**: `fix-rgb-led`
+
+### Summary
+
+Fixed ESP32-S3 native USB HID+CDC enumeration so the Type-C port exposes the SmartKB CDC interface for PC App communication while UART0 USB-TTL remains available for flashing and logs. Archived the PC ESP32 communication port separation task.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `94b94c9` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
