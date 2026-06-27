@@ -185,7 +185,7 @@ static void handle_translate_request(stSchedCtxTdf *ctx,
     if (req == NULL || req->text[0] == '\0') {
         ESP_LOGW(TAG, "empty translate request");
         cdc_write_string("AI:err:empty_text\n");
-        translate_on_result(ctx, NULL);
+        translate_on_result(NULL);
         return;
     }
 
@@ -230,7 +230,7 @@ static void handle_translate_request(stSchedCtxTdf *ctx,
     }
 
     /* 退出翻译模式（如果在翻译模式下） */
-    translate_on_result(ctx, result);
+    translate_on_result(result);
 
     (void)req->caller; /* caller 预留，当前通过 CDC 回调通知 */
 }
