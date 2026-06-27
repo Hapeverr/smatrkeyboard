@@ -1043,3 +1043,36 @@ Fixed ESP32-S3 native USB HID+CDC enumeration so the Type-C port exposes the Sma
 ### Next Steps
 
 - None - task complete
+
+
+## Session 29: RGB LED: unify Fn+WebUI path, NVS persistence, remap shortcuts
+
+**Date**: 2026-06-27
+**Task**: RGB LED: unify Fn+WebUI path, NVS persistence, remap shortcuts
+**Branch**: `fix-rgb-led`
+
+### Summary
+
+Removed Fn indicator that overrode user color; rewrote CDC route_rgb_command to delegate to fn_actions shared state; added NVS persistence for color/brightness/effect; remapped brightness to Fn+/- ; default first-boot pink 20%
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6874367` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
