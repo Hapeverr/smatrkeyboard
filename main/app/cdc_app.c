@@ -15,6 +15,7 @@
 
 #include "cdc_app.h"
 #include "cdc_device.h"
+#include "display_device.h"
 #include "rgb_app.h"
 #include "cfg_app.h"
 #include "esp_system.h"
@@ -27,15 +28,12 @@ static const char *TAG = "cdc";
 
 static volatile bool s_clip_pending;
 
+/* 直接写 OLED 行 0，不经过 WiFi 队列，避免覆盖 WiFi 状态 */
 static void cdc_publish_display(QueueHandle_t qhWifiDisplay,
                                 const char *status_text)
 {
-    if (qhWifiDisplay == NULL || status_text == NULL) {
-        return;
-    }
-    display_msg_t msg = {0};
-    snprintf(msg.text, sizeof(msg.text), "%s", status_text);
-    (void)xQueueSend(qhWifiDisplay, &msg, 0);
+    (void)qhWifiDisplay;
+    display_printf(0, "%.8s", status_text ? status_text : "");
 }
 
 /**

@@ -174,11 +174,12 @@ static void fn_action_clipboard_translate(stSchedCtxTdf *ctx)
 
 static void fn_action_translate_mode(stSchedCtxTdf *ctx)
 {
-    /* Fn+T: 进入/退出键盘翻译模式 */
+    /* Fn+T: 剪贴板翻译 — 进入翻译状态 + 发送 CLIP */
     if (translate_is_active()) {
-        translate_exit(ctx);
+        translate_exit();
     } else {
-        translate_enter(ctx);
+        translate_enter();
+        cdc_app_send_clip(ctx);
     }
 }
 

@@ -16,7 +16,7 @@
 #include "keymap.h"      /* keymap_get() + keycode_name() + key/modifier macros */
 #include "rgb_app.h"     /* rgb_send_command() — set_fn_layer_rgb 使用 */
 #include "fn_actions.h"  /* fn_binding_t, fn_bindings[], fn_find_binding() */
-#include "translate_app.h"
+
 
 static const char *TAG = "hid";
 
@@ -199,25 +199,6 @@ void task_hid(void *pvParameters)
             if (binding != NULL && binding->action_cb != NULL) {
                 binding->action_cb(ctx);
                 s_fn_action_since_press = true;
-            }
-        }
-
-        /* 翻译模式：捕获非 Fn 按键到翻译缓冲区，不进 HID 报告
-         * Fn 层动作（如 Fn+T 退出翻译模式）不拦截，未匹配到 Fn 动作的
-         * 按键（包括非 Fn 层的普通按键）才写入翻译缓冲区。 */
-        if (event.pressed && translate_is_active()
-            && physical_key.keycode != KC_FN) {
-            bool is_fn_action = false;
-            if (fn_layer_active()) {
-                const fn_binding_t *binding =
-                    fn_find_binding(event.row, event.col);
-                if (binding != NULL && binding->action_cb != NULL) {
-                    is_fn_action = true;
-                }
-            }
-            if (!is_fn_action) {
-                translate_handle_key(event.row, event.col, true, ctx);
-                pressed_matrix[event.row][event.col] = false;
             }
         }
 
