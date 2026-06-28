@@ -86,10 +86,35 @@ g_tray = None  # pystray.Icon, set after tray setup
 g_prompt_lock = threading.Lock()
 g_prompts = DEFAULT_PROMPTS.copy()
 
+# State cache for WebUI state persistence
+g_rgb_state = {"r": 255, "g": 20, "b": 147, "effect": "solid", "brightness": 2}
+g_wifi_ssid = ""
+g_ai_state = {"key_configured": False, "key_preview": "", "endpoint_configured": False, "endpoint_preview": ""}
+
+
+def _make_key_preview(key: str) -> str:
+    """Mask API key for safe display: sk-...xY7Z"""
+    if not key:
+        return ""
+    if len(key) <= 7:
+        return key[:3] + "..."
+    return key[:3] + "..." + key[-4:]
+
+
+def _persist_state():
+    """Persist current state cache to config JSON (call after any state change)."""
+    data = read_config_data()
+    data["state"] = {
+        "rgb": g_rgb_state.copy(),
+        "wifi_ssid": g_wifi_ssid,
+        "ai": g_ai_state.copy(),
+    }
+    write_config_data(data)
+
 
 def load_config():
     """Load PC App local config from JSON."""
-    global g_prompts, g_serial_port_override
+    global g_prompts, g_serial_port_override, g_wifi_ssid
 
     if not CONFIG_FILE.exists():
         return
@@ -110,6 +135,19 @@ def load_config():
         port_override = data.get(SERIAL_PORT_OVERRIDE_KEY, "")
         if isinstance(port_override, str):
             g_serial_port_override = port_override.strip()
+
+        # Restore cached state for WebUI persistence
+        state = data.get("state", {})
+        if isinstance(state, dict):
+            rgb = state.get("rgb")
+            if isinstance(rgb, dict):
+                g_rgb_state.update(rgb)
+            ssid = state.get("wifi_ssid")
+            if isinstance(ssid, str):
+                g_wifi_ssid = ssid
+            ai = state.get("ai")
+            if isinstance(ai, dict):
+                g_ai_state.update(ai)
     except Exception as e:
         logger.warning(f"Failed to load config: {e}")
 
@@ -306,10 +344,11 @@ def serial_monitor_loop():
                 g_port_name = ser.port or ""
                 line_buf.clear()
                 print(f"[SmartKB] 已连接 {g_port_name}")
+                continue
             else:
                 g_connected = False
                 g_port_name = ""
-            time.sleep(SCAN_INTERVAL)
+                time.sleep(SCAN_INTERVAL)
             continue
 
         # ── Connected: process incoming bytes ──
@@ -365,20 +404,51 @@ def handle_esp32_message(line: str):
                 # Replace newlines with spaces for single-line protocol
                 clean = text.replace('\n', ' ').replace('\r', '')
                 send_to_esp32(f"OK:{clean}")
+                logger.info("Responded to CLIP with clipboard text")
             else:
                 send_to_esp32("EMPTY")
+                logger.info("Responded to CLIP with EMPTY")
         except Exception:
             send_to_esp32("ERR:clipboard")
+            logger.exception("Failed to read clipboard for CLIP")
 
     elif line.startswith("STATE:"):
-        # ESP32 status update: STATE:WiFi:OK
+        # ESP32 status update — supported formats:
+        #   STATE:WiFi:OK[:SSID]
+        #   STATE:RGB:R,G,B:effect:brightness  (reserved, firmware not sending yet)
+        #   STATE:AI:configured/no_key/no_endpoint  (reserved)
         parts = line.split(":", 1)
         if len(parts) > 1:
-            g_last_wifi_status = parts[1]
+            payload = parts[1]
+            if payload.startswith("WiFi:"):
+                g_last_wifi_status = payload
+                wifi_parts = payload.split(":", 2)
+                if len(wifi_parts) > 2 and wifi_parts[1] == "OK" and wifi_parts[2]:
+                    g_wifi_ssid = wifi_parts[2]
+                    _persist_state()
+            elif payload.startswith("RGB:"):
+                # Future: firmware reports RGB state change, could update cache
+                g_last_wifi_status = payload
+            elif payload.startswith("AI:"):
+                # Future: firmware reports AI config status
+                g_last_wifi_status = payload
+            else:
+                g_last_wifi_status = payload
 
     elif line.startswith("AI:"):
-        # AI translation result — log it, could show in UI later
-        print(f"[SmartKB] AI: {line[3:]}")
+        result = line[3:]
+        if result.startswith("err:"):
+            print(f"[SmartKB] AI error: {result[4:]}")
+            logger.warning(f"AI translation failed: {result[4:]}")
+            return
+
+        try:
+            pyperclip.copy(result)
+            print("[SmartKB] AI result copied to clipboard")
+            logger.info("AI result copied to clipboard")
+        except Exception as e:
+            print(f"[SmartKB] AI clipboard write failed: {e}")
+            logger.error(f"AI clipboard write failed: {e}", exc_info=True)
 
     elif line.startswith("PROMPT:"):
         try:
@@ -416,12 +486,15 @@ def create_app() -> FastAPI:
 
     @app.get("/api/status")
     async def api_status():
-        """Return ESP32 connection and WiFi status."""
+        """Return ESP32 connection, WiFi, RGB, and AI config status."""
         return {
             "connected": g_connected,
             "port": g_port_name,
             "port_override": g_serial_port_override,
             "wifi": g_last_wifi_status,
+            "rgb": g_rgb_state,
+            "wifi_ssid": g_wifi_ssid,
+            "ai": g_ai_state,
         }
 
     @app.get("/api/prompts")
@@ -461,6 +534,10 @@ def create_app() -> FastAPI:
             g = int(data.get("g", 255))
             b = int(data.get("b", 255))
             send_to_esp32(f"RGB:{r},{g},{b}")
+            g_rgb_state["r"] = r
+            g_rgb_state["g"] = g
+            g_rgb_state["b"] = b
+            _persist_state()
             return {"ok": True}
         except Exception as e:
             return {"ok": False, "error": str(e)}
@@ -475,6 +552,8 @@ def create_app() -> FastAPI:
             if effect not in valid:
                 return JSONResponse({"ok": False, "error": "invalid effect"}, 400)
             send_to_esp32(f"RGB:effect:{effect}")
+            g_rgb_state["effect"] = effect
+            _persist_state()
             return {"ok": True}
         except Exception as e:
             return {"ok": False, "error": str(e)}
@@ -487,6 +566,8 @@ def create_app() -> FastAPI:
             val = int(data.get("value", 10))
             val = max(0, min(10, val))
             send_to_esp32(f"RGB:bright:{val}")
+            g_rgb_state["brightness"] = val
+            _persist_state()
             return {"ok": True}
         except Exception as e:
             return {"ok": False, "error": str(e)}
@@ -494,12 +575,15 @@ def create_app() -> FastAPI:
     @app.post("/api/wifi")
     async def api_wifi(request: Request):
         """Send WiFi config to ESP32: {"type":"ssid|pwd","value":"..."}"""
+        global g_wifi_ssid
         try:
             data = await request.json()
             cfg_type = data.get("type", "")
             value = data.get("value", "")
             if cfg_type == "ssid":
                 send_to_esp32(f"CFG:wifi:ssid:{value}")
+                g_wifi_ssid = value
+                _persist_state()
             elif cfg_type == "pwd":
                 send_to_esp32(f"CFG:wifi:pwd:{value}")
             else:
@@ -523,8 +607,14 @@ def create_app() -> FastAPI:
             value = data.get("value", "")
             if cfg_type == "key":
                 send_to_esp32(f"CFG:key:{value}")
+                g_ai_state["key_configured"] = bool(value)
+                g_ai_state["key_preview"] = _make_key_preview(value)
+                _persist_state()
             elif cfg_type == "endpoint":
                 send_to_esp32(f"CFG:endpoint:{value}")
+                g_ai_state["endpoint_configured"] = bool(value)
+                g_ai_state["endpoint_preview"] = value[:50] if value else ""
+                _persist_state()
             else:
                 return JSONResponse({"ok": False, "error": "unknown type"}, 400)
             return {"ok": True}
