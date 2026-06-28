@@ -11,6 +11,7 @@
 #include "ai_client.h"
 #include "wifi_device.h"
 
+#include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "nvs_flash.h"
@@ -19,6 +20,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 static const char *TAG = "ai_client";
 
@@ -30,6 +32,7 @@ static const char *TAG = "ai_client";
 #define DEFAULT_ENDPOINT       "https://api.deepseek.com/v1/chat/completions"
 #define MAX_RESPONSE_LEN        8192
 #define MAX_API_KEY_LEN         128
+#define MAX_POST_DATA_LEN      4096
 
 /* ========================================================================
  * NVS 读取辅助
@@ -51,6 +54,74 @@ static bool nvs_read_str(const char *key, char *buf, size_t buf_len)
         return false;
     }
     return true;
+}
+
+static void trim_ascii_whitespace(char *str)
+{
+    if (str == NULL) {
+        return;
+    }
+
+    char *start = str;
+    while (*start == ' ' || *start == '\t' || *start == '\r' || *start == '\n') {
+        start++;
+    }
+    if (start != str) {
+        memmove(str, start, strlen(start) + 1);
+    }
+
+    size_t len = strlen(str);
+    while (len > 0 &&
+           (str[len - 1] == ' ' || str[len - 1] == '\t' ||
+            str[len - 1] == '\r' || str[len - 1] == '\n')) {
+        str[--len] = '\0';
+    }
+}
+
+static void normalize_api_key(char *api_key, size_t api_key_len)
+{
+    if (api_key == NULL || api_key_len == 0) {
+        return;
+    }
+
+    trim_ascii_whitespace(api_key);
+
+    if (strncmp(api_key, "Bearer ", 7) == 0) {
+        memmove(api_key, api_key + 7, strlen(api_key + 7) + 1);
+        trim_ascii_whitespace(api_key);
+    }
+}
+
+static void normalize_endpoint(char *endpoint, size_t endpoint_len)
+{
+    if (endpoint == NULL || endpoint_len == 0) {
+        return;
+    }
+
+    trim_ascii_whitespace(endpoint);
+
+    while (endpoint[0] == ':') {
+        memmove(endpoint, endpoint + 1, strlen(endpoint));
+    }
+
+    if (strncmp(endpoint, "https://:", 9) == 0) {
+        memmove(endpoint + 8, endpoint + 9, strlen(endpoint + 9) + 1);
+    } else if (strncmp(endpoint, "http://:", 8) == 0) {
+        memmove(endpoint + 7, endpoint + 8, strlen(endpoint + 8) + 1);
+    }
+
+    size_t len = strlen(endpoint);
+    while (len > 0 && endpoint[len - 1] == '/') {
+        endpoint[--len] = '\0';
+    }
+
+    bool is_deepseek = strncmp(endpoint, "https://api.deepseek.com", 24) == 0 ||
+                       strncmp(endpoint, "http://api.deepseek.com", 23) == 0;
+    bool has_chat_path = strstr(endpoint, "/chat/completions") != NULL;
+    if (is_deepseek && !has_chat_path) {
+        strncpy(endpoint, DEFAULT_ENDPOINT, endpoint_len - 1);
+        endpoint[endpoint_len - 1] = '\0';
+    }
 }
 
 /* ========================================================================
@@ -154,6 +225,8 @@ static int build_request_json(char *buf, size_t buf_len,
     }
     strncpy(buf, json_str, buf_len - 1);
     buf[buf_len - 1] = '\0';
+    ESP_LOGI(TAG, "request json len=%u, text len=%u, %s->%s",
+             (unsigned)len, (unsigned)strlen(text), from_lang, to_lang);
     free(json_str);
     return (int)len;
 }
@@ -174,6 +247,7 @@ static int do_translate_request(const char *api_key, const char *endpoint,
         .event_handler = http_event_handler,
         .user_data = &response_body,
         .buffer_size = 1024,
+        .crt_bundle_attach = esp_crt_bundle_attach,
     };
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (client == NULL) {
@@ -185,18 +259,37 @@ static int do_translate_request(const char *api_key, const char *endpoint,
     auth_header[sizeof(auth_header) - 1] = '\0';
     esp_http_client_set_header(client, "Authorization", auth_header);
     esp_http_client_set_header(client, "Content-Type", "application/json");
+    esp_http_client_set_header(client, "Accept", "application/json");
+    esp_http_client_set_header(client, "Accept-Encoding", "identity");
+    esp_http_client_set_header(client, "Connection", "close");
     esp_http_client_set_post_field(client, post_data, (int)strlen(post_data));
 
     esp_err_t err = esp_http_client_perform(client);
     int status = esp_http_client_get_status_code(client);
+    int content_length = esp_http_client_get_content_length(client);
     esp_http_client_cleanup(client);
 
     int ret = 0;
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "HTTP request failed: %s", esp_err_to_name(err));
-        ret = AI_ERR_REQUEST_FAILED;
+        ESP_LOGE(TAG, "HTTP request failed: %s, status=%d, content_length=%d",
+                 esp_err_to_name(err), status, content_length);
+        if (status == 401) {
+            ret = AI_ERR_UNAUTHORIZED;
+        } else if (status == 429) {
+            ret = AI_ERR_RATE_LIMITED;
+        } else if (status >= 500) {
+            ret = AI_ERR_SERVER;
+        } else if (err == ESP_ERR_NOT_SUPPORTED || err == ESP_ERR_HTTP_CONNECT) {
+            ret = AI_ERR_NETWORK;
+        } else {
+            ret = AI_ERR_REQUEST_FAILED;
+        }
         goto cleanup;
     }
+
+    ESP_LOGI(TAG, "HTTP status=%d, content_length=%d, body_len=%u",
+             status, content_length,
+             (unsigned)(response_body ? strlen(response_body) : 0));
 
     switch (status) {
     case 200:
@@ -254,16 +347,34 @@ int ai_translate(const char *text, const char *from_lang, const char *to_lang,
     if (!nvs_read_str(NVS_KEY_API_KEY, api_key, sizeof(api_key))) {
         return AI_ERR_NVS_NOT_CONFIG;
     }
+    normalize_api_key(api_key, sizeof(api_key));
+    ESP_LOGI(TAG, "api key len=%u, has_sk_prefix=%d",
+             (unsigned)strlen(api_key), strncmp(api_key, "sk-", 3) == 0);
+    if (api_key[0] == '\0') {
+        return AI_ERR_NVS_NOT_CONFIG;
+    }
 
     char endpoint[256];
     if (!nvs_read_str(NVS_KEY_API_ENDPOINT, endpoint, sizeof(endpoint))) {
         strncpy(endpoint, DEFAULT_ENDPOINT, sizeof(endpoint) - 1);
         endpoint[sizeof(endpoint) - 1] = '\0';
     }
+    normalize_endpoint(endpoint, sizeof(endpoint));
+    if (strncmp(endpoint, "http://", 7) != 0 &&
+        strncmp(endpoint, "https://", 8) != 0) {
+        ESP_LOGW(TAG, "invalid endpoint in NVS, using default");
+        strncpy(endpoint, DEFAULT_ENDPOINT, sizeof(endpoint) - 1);
+        endpoint[sizeof(endpoint) - 1] = '\0';
+    }
+    ESP_LOGI(TAG, "endpoint: %s", endpoint);
 
     /* 构造 body */
-    char post_data[4096];
-    if (build_request_json(post_data, sizeof(post_data), text, from_lang, to_lang) < 0) {
+    char *post_data = (char *)malloc(MAX_POST_DATA_LEN);
+    if (post_data == NULL) {
+        return AI_ERR_REQUEST_FAILED;
+    }
+    if (build_request_json(post_data, MAX_POST_DATA_LEN, text, from_lang, to_lang) < 0) {
+        free(post_data);
         return AI_ERR_REQUEST_FAILED;
     }
 
@@ -273,6 +384,7 @@ int ai_translate(const char *text, const char *from_lang, const char *to_lang,
     int ret = do_translate_request(api_key, endpoint, post_data,
                                     result, result_max_len);
     if (ret == 0) {
+        free(post_data);
         return 0;
     }
 
@@ -283,6 +395,7 @@ int ai_translate(const char *text, const char *from_lang, const char *to_lang,
     case AI_ERR_NVS_NOT_CONFIG:
     case AI_ERR_PARSE:
     case AI_ERR_REQUEST_FAILED:
+        free(post_data);
         return ret; /* 不重试 */
 
     case AI_ERR_NETWORK:
@@ -298,13 +411,16 @@ int ai_translate(const char *text, const char *from_lang, const char *to_lang,
         break;
 
     default:
+        free(post_data);
         return ret;
     }
 
     /* 重试 */
     ESP_LOGI(TAG, "retrying...");
-    return do_translate_request(api_key, endpoint, post_data,
-                                 result, result_max_len);
+    ret = do_translate_request(api_key, endpoint, post_data,
+                               result, result_max_len);
+    free(post_data);
+    return ret;
 }
 
 /* ========================================================================

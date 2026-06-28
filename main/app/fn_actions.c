@@ -266,20 +266,22 @@ static void fn_action_prompt3(stSchedCtxTdf *ctx)
 
 static void fn_action_clipboard_translate(stSchedCtxTdf *ctx)
 {
-    /* Fn+C: 发送 CLIP 命令到 PC，请求剪贴板内容 */
+    /* Fn+C: 剪贴板翻译，忙时忽略重复触发 */
+    if (!translate_enter()) {
+        return;
+    }
     cdc_app_send_clip(ctx);
     ESP_LOGI(TAG, "Fn+C: clipboard translate triggered");
 }
 
 static void fn_action_translate_mode(stSchedCtxTdf *ctx)
 {
-    /* Fn+T: 剪贴板翻译 — 进入翻译状态 + 发送 CLIP */
-    if (translate_is_active()) {
-        translate_exit();
-    } else {
-        translate_enter();
-        cdc_app_send_clip(ctx);
+    /* Fn+T: 剪贴板翻译，忙时忽略重复触发 */
+    if (!translate_enter()) {
+        return;
     }
+    cdc_app_send_clip(ctx);
+    ESP_LOGI(TAG, "Fn+T: clipboard translate triggered");
 }
 
 /* ========================================================================

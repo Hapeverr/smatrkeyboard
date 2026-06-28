@@ -74,11 +74,18 @@ ctx->qhCfgCommand;        // cfg_command_t — NVS config writes
 - Keyboard fan-out must be non-blocking. HID is the primary path; stats and
   display are best-effort side channels.
 - A full stats or display queue must never stall matrix scanning or HID output.
+- `KEYBOARD_ROW_SETTLE_US` is only for GPIO row/column electrical settle after
+  driving a row. Keep it in the tens-of-microseconds range; debounce belongs to
+  the FreeRTOS scan interval (`KEYBOARD_SCAN_MS`), not to a long busy wait inside
+  `keyboard_scan()`.
 - `KC_FN` never emits a HID key by itself.
 - Fn-layer behavior belongs in `main/app/hid_app.c`, where the pressed matrix is
   available and HID reports are built.
 - Fn actions that control local peripherals must use existing app queues such as
   `ctx->qhRgbCommand`; they must not call low-level hardware APIs directly.
+- Fn action callbacks run on the HID task path. They must not perform slow
+  hardware I/O such as OLED/I2C drawing or TinyUSB CDC writes directly; set
+  state or enqueue/request work for the owning app task instead.
 - Future macro actions should extend the same Fn/action dispatch path instead
   of adding a second hidden key-processing path.
 - OLED is keyboard-first: stable lines show WiFi plus keyboard status. Pose data
@@ -100,6 +107,7 @@ ctx->qhCfgCommand;        // cfg_command_t — NVS config writes
 | HID queue full | Drop this event; next scan/event naturally retries state changes |
 | `KC_FN` pressed alone | No HID keycode is emitted |
 | Fn action has no HID key | Run local action and emit no host key |
+| Fn action needs CDC or OLED feedback | Set state/request work; CDC/display tasks perform the actual I/O |
 | future macro action unimplemented | Log or no-op safely; do not corrupt HID report |
 | `stats_get_snapshot(NULL)` | Return without crashing |
 | NVS write fails | Log warning in app layer; keep stats in RAM |
@@ -138,12 +146,16 @@ wear to a high-frequency path.
 
 - `git diff --check`
 - `idf.py build`
+- Verify `KEYBOARD_ROW_SETTLE_US` stays short enough that `keyboard_scan()` does
+  not starve the task watchdog.
 - Search for `led_strip_`; usage outside `components/rgb/` is forbidden.
 - Verify keyboard queue fan-out uses zero wait ticks.
 - Verify display status strings remain at or under the 8-character OLED line
   budget after formatting/truncation.
 - Verify Fn action bindings either emit a HID key or run a local action, not an
   unintended base-layer key.
+- Verify Fn callbacks do not call `display_printf()`, `display_print_line()`,
+  or `cdc_write_string()` directly.
 
 ---
 
@@ -184,16 +196,20 @@ wear to a high-frequency path.
 {KC_FN, KC_C, fn_action_clipboard_translate}, // 一键剪贴板翻译
 ```
 
-### 翻译模式状态机
+### Clipboard Translation State
 
 ```
-IDLE →[Fn+T]→ CAPTURING →[Enter]→ SUBMITTED → ai_translate() → IDLE
-                 ↑ [Esc] → IDLE (丢缓冲区)
+IDLE →[Fn+T/Fn+C]→ AI:run → ai_translate() → AI:ok / AI:err → IDLE
+        ↑ busy trigger ignored while AI:run
 ```
 
-- **CAPTURING 模式**：按键不进 HID，写入 256 字节本地缓冲区
-- **Fn 层动作不被捕获**：RGB 控制、Fn+T 自身等正常通过
-- **OLED**：翻译模式专占 lines 5-7，display_app 跳过这些行
+- Fn+T and Fn+C both request the PC clipboard with CDC `CLIP`.
+- A second Fn+T/Fn+C trigger while translation is busy is ignored.
+- Fn+T/Fn+C callbacks only update translation state and request CDC work; the
+  CDC task sends `CLIP`, and the display task renders OLED status.
+- OLED translation status uses short strings on line 0: `AI:run`, `AI:ok`,
+  `AI:err`, `CB:emp`, `PC:Off`.
+- Translation mode must not capture or block unrelated HID output.
 
 ### 新 Context 队列
 
@@ -202,12 +218,16 @@ ctx->qhAiTranslate;       // ai_request_t {text[512], caller}
 ctx->qhCfgCommand;        // cfg_command_t {nvs_key, nvs_value}
 ```
 
-### HID 打字输出
+### Translation Output
 
-翻译结果通过 `hid_type_string()` 逐字输出：
-- ASCII → HID Usage ID 映射（US English 布局）
-- 每个字符：key-down → 15ms delay → key-up → 15ms delay
-- 非 ASCII 跳过，全量结果走 CDC `AI:<text>` 备用通道
+Translation results are returned over CDC as `AI:<text>`.
+
+- The PC App owns host clipboard writes and copies `<text>` to the system
+  clipboard.
+- Firmware must not type translated text through HID. The HID typing path is
+  ASCII-oriented and would corrupt or skip Chinese/non-ASCII output.
+- Firmware should keep `AI:<text>` single-line by replacing CR/LF in the result
+  before writing the CDC line.
 
 ---
 
@@ -236,5 +256,40 @@ keycode[0] = KC_FN;
 ```c
 if (key.keycode == KC_FN) {
     continue;
+}
+```
+
+### Wrong: type AI translation results from firmware
+
+```c
+hid_type_string(result);
+```
+
+### Correct: return AI translation results to the PC App clipboard path
+
+```c
+cdc_write_string("AI:");
+cdc_write_string(result_single_line);
+cdc_write_string("\n");
+```
+
+### Wrong: write OLED/CDC directly from an Fn callback
+
+```c
+static void fn_action_translate_mode(stSchedCtxTdf *ctx)
+{
+    display_printf(0, "AI:run");
+    cdc_write_string("CLIP\n");
+}
+```
+
+### Correct: keep Fn callback non-blocking
+
+```c
+static void fn_action_translate_mode(stSchedCtxTdf *ctx)
+{
+    if (translate_enter()) {
+        cdc_app_send_clip(ctx);  // request only; task_cdc sends CLIP
+    }
 }
 ```

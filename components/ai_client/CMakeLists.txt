@@ -3,6 +3,7 @@ idf_component_register(
     INCLUDE_DIRS "include"
     REQUIRES
         esp_http_client
+        esp-tls
         json
         nvs_flash
         wifi
