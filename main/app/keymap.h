@@ -95,6 +95,7 @@ extern "C" {
 #define KC_CAPSLOCK  0x39
 
 /* ---- Navigation / system keys used by the Fn layer ---- */
+#define KC_PRINTSCREEN 0x46
 #define KC_HOME      0x4A
 #define KC_PAGEUP    0x4B
 #define KC_DELETE    0x4C
@@ -169,10 +170,10 @@ typedef struct {
 static const smartkb_key_t g_keymap[ROW_NUM][COL_NUM] = {
     /* ---- Row 0: Esc + F1~F12 ---- */
     {
-        {KC_ESC, 0}, {KC_F1, 0}, {KC_F2, 0}, {KC_F3, 0}, {KC_F4, 0},
-        {KC_F5, 0}, {KC_F6, 0}, {KC_F7, 0}, {KC_F8, 0}, {KC_F9, 0},
-        {KC_F10, 0}, {KC_F11, 0}, {KC_F12, 0}, {KC_NO, 0},
-        {KC_NO, 0}, {KC_NO, 0}, {KC_NO, 0},
+        {KC_ESC, 0}, {KC_NO, 0}, {KC_F1, 0}, {KC_F2, 0}, {KC_F3, 0},
+        {KC_F4, 0}, {KC_F5, 0}, {KC_F6, 0}, {KC_F7, 0}, {KC_F8, 0},
+        {KC_F9, 0}, {KC_F10, 0}, {KC_F11, 0}, {KC_F12, 0},
+        {KC_PRINTSCREEN, 0}, {KC_NO, 0}, {KC_NO, 0},
     },
     /* ---- Row 1: ` 1 2 3 4 5 6 7 8 9 0 - = Backspace ---- */
     {
@@ -199,14 +200,14 @@ static const smartkb_key_t g_keymap[ROW_NUM][COL_NUM] = {
     {
         {KC_NO, MOD_LSHIFT}, {KC_Z, 0}, {KC_X, 0}, {KC_C, 0}, {KC_V, 0},
         {KC_B, 0}, {KC_N, 0}, {KC_M, 0}, {KC_COMMA, 0}, {KC_DOT, 0},
-        {KC_SLASH, 0}, {KC_NO, MOD_RSHIFT}, {KC_NO, 0}, {KC_NO, 0},
-        {KC_UP, 0}, {KC_NO, 0}, {KC_NO, 0},
+        {KC_SLASH, 0}, {KC_NO, 0}, {KC_NO, MOD_RSHIFT}, {KC_NO, 0},
+        {KC_NO, 0}, {KC_UP, 0}, {KC_NO, 0},
     },
     /* ---- Row 5: 左Ctrl 左GUI 左Alt [空...] Space [空...] 右Alt 右GUI Fn 右Ctrl Left Down Right ---- */
     {
         {KC_NO, MOD_LCTRL}, {KC_NO, MOD_LGUI}, {KC_NO, MOD_LALT},
-        {KC_NO, 0}, {KC_NO, 0}, {KC_NO, 0}, {KC_SPACE, 0}, {KC_NO, 0},
-        {KC_NO, 0}, {KC_NO, 0}, {KC_NO, MOD_RALT}, {KC_NO, MOD_RGUI},
+        {KC_SPACE, 0}, {KC_SPACE, 0}, {KC_SPACE, 0}, {KC_SPACE, 0}, {KC_NO, 0},
+        {KC_NO, 0}, {KC_NO, MOD_RALT}, {KC_NO, MOD_RGUI}, {KC_NO, MOD_RGUI},
         {KC_FN, 0}, {KC_NO, MOD_RCTRL}, {KC_LEFT, 0}, {KC_DOWN, 0},
         {KC_RIGHT, 0},
     },
@@ -284,6 +285,7 @@ static inline const char *keycode_name(uint8_t keycode)
     case KC_DOT:       return ".";
     case KC_SLASH:     return "/";
     case KC_CAPSLOCK:  return "Caps";
+    case KC_PRINTSCREEN: return "PrtSc";
     case KC_HOME:      return "Home";
     case KC_PAGEUP:    return "PgUp";
     case KC_DELETE:    return "Del";
