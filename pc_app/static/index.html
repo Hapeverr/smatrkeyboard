@@ -517,6 +517,16 @@ input[type=range]{width:100%;accent-color:#7f86e8}
           </div>
         </div>
         <button class="btn" onclick="saveConfig()">保存到键盘</button>
+        <div class="status-list" id="ai-status-list" style="margin-top:14px">
+          <div class="status-row">
+            <span class="label">API Key</span>
+            <span class="value" id="ai-key-status">--</span>
+          </div>
+          <div class="status-row">
+            <span class="label">端点</span>
+            <span class="value" id="ai-endpoint-status">--</span>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -602,6 +612,7 @@ input[type=range]{width:100%;accent-color:#7f86e8}
 
 <script>
 let currentEffect = 'solid';
+let _stateRestored = false;  /* 首次轮询成功后才恢复控件状态 */
 
 async function api(method,path,body){
   try{
@@ -637,6 +648,58 @@ function updateConnectionUi(connected,port,wifi){
   document.getElementById('overview-wifi').textContent=wifi||'--';
 }
 
+/* ── 从 /api/status 恢复 RGB 控件 ── */
+function restoreRgbState(rgb){
+  if(!rgb)return;
+  const r=+rgb.r||255, g=+rgb.g||255, b=+rgb.b||255;
+  document.getElementById('cr').value=r;
+  document.getElementById('cg').value=g;
+  document.getElementById('cb').value=b;
+  document.getElementById('vr').textContent=r;
+  document.getElementById('vg').textContent=g;
+  document.getElementById('vb').textContent=b;
+  document.getElementById('color-preview').style.background=`rgb(${r},${g},${b})`;
+
+  const effect=rgb.effect||'solid';
+  currentEffect=effect;
+  document.querySelectorAll('.effect-btn').forEach(btn=>{
+    btn.classList.toggle('active',btn.textContent.trim()===effectName(effect));
+  });
+
+  const brightness=+rgb.brightness||10;
+  document.getElementById('brightness').value=brightness;
+  document.getElementById('blabel').textContent=brightness;
+
+  updateOverviewRgb();
+}
+
+function effectName(e){
+  const map={solid:'常亮',breath:'呼吸',blink:'闪烁',off:'关闭'};
+  return map[e]||'常亮';
+}
+
+/* ── 从 /api/status 恢复 WiFi SSID ── */
+function restoreWifiState(wifiSsid){
+  if(!wifiSsid)return;
+  const el=document.getElementById('wifi-ssid');
+  if(el)el.value=wifiSsid;
+}
+
+/* ── 从 /api/status 恢复 AI 状态展示 ── */
+function restoreAiState(ai){
+  if(!ai)return;
+  const keyEl=document.getElementById('ai-key-status');
+  const epEl=document.getElementById('ai-endpoint-status');
+  if(keyEl){
+    keyEl.textContent=ai.key_configured?(ai.key_preview||'已配置'):'未配置';
+    keyEl.style.color=ai.key_configured?'var(--green)':'var(--danger)';
+  }
+  if(epEl){
+    epEl.textContent=ai.endpoint_configured?(ai.endpoint_preview||'已配置'):'未配置';
+    epEl.style.color=ai.endpoint_configured?'var(--green)':'var(--danger)';
+  }
+}
+
 function updateOverviewRgb(){
   const r=document.getElementById('cr').value;
   const g=document.getElementById('cg').value;
@@ -668,7 +731,13 @@ async function saveConfig(){
   let ok=true;
   if(key){const r=await api('POST','/api/config',{type:'key',value:key});ok=ok&&r.ok}
   if(ep){const r=await api('POST','/api/config',{type:'endpoint',value:ep});ok=ok&&r.ok}
-  toast(ok?'配置已发送到键盘':'发送失败，请检查连接',ok);
+  if(ok){
+    toast('配置已发送到键盘',true);
+    /* 保存成功后立即刷新状态展示 */
+    setTimeout(pollStatus,500);
+  }else{
+    toast('发送失败，请检查连接',ok);
+  }
 }
 
 async function loadPrompts(){
@@ -732,6 +801,19 @@ async function sendBrightness(){
 async function pollStatus(){
   const r=await api('GET','/api/status');
   updateConnectionUi(!!r.connected,r.port||'',r.wifi||'--');
+
+  /* 首次拿到有效状态时恢复控件（只做一次，之后不覆盖用户编辑） */
+  if(!_stateRestored && r.rgb){
+    restoreRgbState(r.rgb);
+    restoreWifiState(r.wifi_ssid);
+    restoreAiState(r.ai);
+    _stateRestored = true;
+  }
+
+  /* AI 状态每次轮询都更新（用户不在 AI 区编辑文本，安全） */
+  if(r.ai){
+    restoreAiState(r.ai);
+  }
 }
 
 async function quitApp(){
