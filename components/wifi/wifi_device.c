@@ -67,13 +67,16 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
     }
 
     if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
+        const wifi_event_sta_disconnected_t *disc =
+            (const wifi_event_sta_disconnected_t *)event_data;
         s_state.got_ip = false;
         s_state.ip.addr = 0;
 
         if (s_state.retry_count < WIFI_MAX_RETRY) {
             s_state.retry_count++;
             wifi_set_status(WIFI_DEVICE_RETRYING);
-            ESP_LOGW(TAG, "disconnected, retry %u/%u",
+            ESP_LOGW(TAG, "disconnected reason=%u, retry %u/%u",
+                     (unsigned int)disc->reason,
                      (unsigned int)s_state.retry_count,
                      (unsigned int)WIFI_MAX_RETRY);
             err = esp_wifi_connect();

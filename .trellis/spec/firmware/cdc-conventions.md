@@ -33,7 +33,7 @@ int  cdc_clip_elapsed_ms(void);
 
 ```c
 void task_cdc(void *ctx);
-void cdc_app_send_clip(stSchedCtxTdf *ctx);
+void cdc_app_send_clip(stSchedCtxTdf *ctx);   // request; task_cdc sends CLIP
 void cdc_app_send_prompt(stSchedCtxTdf *ctx, uint8_t slot);
 ```
 
@@ -66,9 +66,11 @@ CMD[:payload]\n
 | ESP32→PC | `CLIP` | — | PC reads clipboard |
 | ESP32→PC | `PROMPT:n` | slot `1..3` | PC App pastes configured VibeCoding prompt |
 | ESP32→PC | `STATE:<status>` | short status text, for example `WiFi:OK` | PC App updates status UI |
+| ESP32→PC | `AI:<text>` | translated text, single-line | PC App copies translation to host clipboard |
+| ESP32→PC | `AI:err:<reason>` | short error text | PC App logs failure; clipboard is not modified |
 | PC→ESP32 | `OK:<text>` | Clipboard content | → qhAiTranslate |
-| PC→ESP32 | `EMPTY` | — | OLED "CB:empt" |
-| PC→ESP32 | `ERR:<reason>` | Error description | OLED |
+| PC→ESP32 | `EMPTY` | — | OLED `CB:emp`; translation busy state cleared |
+| PC→ESP32 | `ERR:<reason>` | Error description | OLED `AI:err`; translation busy state cleared |
 | PC→ESP32 | `RGB:r,g,b` | 0-255 per channel | → qhRgbCommand |
 | PC→ESP32 | `RGB:effect:solid\|breath\|blink\|off` | Effect name | → qhRgbCommand |
 | PC→ESP32 | `RGB:bright:0~10` | Brightness level | → qhRgbCommand |
@@ -93,6 +95,14 @@ cdc_app.c     (app task — 行解析 + 命令路由)
       ├── OK:*   → ctx->qhAiTranslate
       └── 超时   → ctx->qhWifiDisplay ("PC:Off")
 ```
+
+### CLIP Request Ownership
+
+`cdc_app_send_clip()` is callable from Fn callbacks, so it must stay
+non-blocking. It sets a pending request flag only; `task_cdc()` performs the
+actual `cdc_write_string("CLIP\n")`, timestamp update, and timeout tracking on
+the CDC task path. Do not call TinyUSB/CDC write APIs directly from the HID/Fn
+callback path.
 
 ### Task / Queue Registration
 
@@ -150,7 +160,10 @@ Contracts:
 | `tud_cdc_read()` returns 0 | No data; task sleeps 10ms, keeps polling |
 | Line exceeds 512 bytes | Silent overflow — bytes beyond 512 dropped |
 | Unknown command | Reply `ERR:unknown:CMD\n` over CDC |
-| CLIP sent, no response in 1s | OLED "PC:Off"; clip_pending cleared |
+| CLIP sent, no response in 3s | OLED "PC:Off"; clip_pending cleared |
+| Fn action requests clipboard translation | `cdc_app_send_clip()` only marks a pending request; no TinyUSB write on the HID task path |
+| PC App receives `AI:<text>` | Copy `<text>` into the host clipboard; do not auto-paste |
+| PC App receives `AI:err:<reason>` | Log/display the failure; do not modify clipboard |
 | CDC disconnected (DTR deasserted) | cdc_is_connected() returns false; keep polling |
 | `cdc_app_send_prompt()` slot outside `1..3` | Log warning; do not send a CDC line |
 | PC App receives `PROMPT:n` with invalid slot | Ignore/log paste failure; do not send Enter |
@@ -211,6 +224,8 @@ PC App clipboard/paste path.
 - `idf.py build` zero errors
 - All command routes verified (RGB → qhRgbCommand, CFG → qhCfgCommand)
 - CLIP timeout: 1s no response → OLED status update
+- `AI:<text>` from firmware → PC App clipboard becomes `<text>`
+- `AI:err:<reason>` from firmware → PC App does not overwrite clipboard
 - Unknown command → `ERR:unknown:XXX` response
 - `PROMPT:1`, `PROMPT:2`, `PROMPT:3` emitted by Fn actions; PC App pastes the
   configured prompt without pressing Enter
@@ -272,6 +287,20 @@ hid_type_string("long UTF-8 prompt text");
 
 ```c
 cdc_app_send_prompt(ctx, 1);
+```
+
+### Wrong: type translated text through HID
+
+```c
+hid_type_string(translated_text);
+```
+
+### Correct: return translated text to the PC clipboard path
+
+```c
+cdc_write_string("AI:");
+cdc_write_string(translated_text_single_line);
+cdc_write_string("\n");
 ```
 
 ### Wrong: identify SmartKB only by VID/PID

@@ -51,9 +51,9 @@
 #define WIFI_STACK        8192
 #define STATS_STACK       4096
 #define RGB_STACK         3072
-#define CDC_STACK         3072
+#define CDC_STACK         6144
 #define CFG_STACK         3072
-#define AI_STACK          8192
+#define AI_STACK          12288
 
 #define KEYBOARD_PRIO     5
 #define DISPLAY_PRIO      3

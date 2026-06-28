@@ -1,46 +1,85 @@
 /**
  * @file    cdc_app.c
- * @brief   CDC 通信 app 层实现 — 收 CDC 字节流，分行解析，命令路由
- * @author  hapever
- * @date    2026-06-25
- *
- * 协议格式：CMD[:payload]\n（文本行，最大 512 字节）
- *
- * 路由表（按命令前缀）：
- *   RGB:*        → 解析后发送 rgb_command_t 到 qhRgbCommand
- *   CFG:*        → 解析后发送 cfg_command_t 到 qhCfgCommand
- *   OK:/EMPTY/ERR: → 本地暂存（后续 AI 翻译流水线用）
- *   其他未知命令  → 回复 ERR:unknown:CMD
+ * @brief   CDC app task: parse serial lines and route commands.
  */
 
 #include "cdc_app.h"
 #include "cdc_device.h"
-#include "display_device.h"
 #include "rgb_app.h"
 #include "cfg_app.h"
 #include "fn_actions.h"
+#include "translate_app.h"
 #include "esp_system.h"
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
 
 static const char *TAG = "cdc";
 
-#define CDC_LINE_BUF_SIZE    512    /* 单行命令最大字节              */
-#define CDC_TASK_TICK_MS     10     /* 轮询 CDC 的间隔（毫秒）       */
-#define CLIP_TIMEOUT_MS      1000   /* CLIP 超时（毫秒）             */
+#define CDC_LINE_BUF_SIZE    512
+#define CDC_TASK_TICK_MS     10
+#define CLIP_TIMEOUT_MS      3000
+#define DEFAULT_AI_ENDPOINT  "https://api.deepseek.com/v1/chat/completions"
 
 static volatile bool s_clip_pending;
+static volatile bool s_clip_send_requested;
+static uint8_t s_line_buf[CDC_LINE_BUF_SIZE];
+static uint8_t s_byte_buf[64];
 
-/* 直接写 OLED 行 0，不经过 WiFi 队列，避免覆盖 WiFi 状态 */
-static void cdc_publish_display(QueueHandle_t qhWifiDisplay,
-                                const char *status_text)
+static void trim_ascii_whitespace(char *str)
 {
-    (void)qhWifiDisplay;
-    display_printf(0, "%.8s", status_text ? status_text : "");
+    if (str == NULL) {
+        return;
+    }
+
+    char *start = str;
+    while (*start == ' ' || *start == '\t' || *start == '\r' || *start == '\n') {
+        start++;
+    }
+    if (start != str) {
+        memmove(str, start, strlen(start) + 1);
+    }
+
+    size_t len = strlen(str);
+    while (len > 0 &&
+           (str[len - 1] == ' ' || str[len - 1] == '\t' ||
+            str[len - 1] == '\r' || str[len - 1] == '\n')) {
+        str[--len] = '\0';
+    }
 }
 
-/**
- * @brief 处理 CLIP 响应行（OK:/EMPTY/ERR:），路由到对应队列和 OLED
- * @return true 表示该行已被处理，命令路由层应跳过
- */
+static void normalize_endpoint_value(char *endpoint, size_t endpoint_len)
+{
+    if (endpoint == NULL || endpoint_len == 0) {
+        return;
+    }
+
+    trim_ascii_whitespace(endpoint);
+
+    while (endpoint[0] == ':') {
+        memmove(endpoint, endpoint + 1, strlen(endpoint));
+    }
+
+    if (strncmp(endpoint, "https://:", 9) == 0) {
+        memmove(endpoint + 8, endpoint + 9, strlen(endpoint + 9) + 1);
+    } else if (strncmp(endpoint, "http://:", 8) == 0) {
+        memmove(endpoint + 7, endpoint + 8, strlen(endpoint + 8) + 1);
+    }
+
+    size_t len = strlen(endpoint);
+    while (len > 0 && endpoint[len - 1] == '/') {
+        endpoint[--len] = '\0';
+    }
+
+    bool is_deepseek = strncmp(endpoint, "https://api.deepseek.com", 24) == 0 ||
+                       strncmp(endpoint, "http://api.deepseek.com", 23) == 0;
+    bool has_chat_path = strstr(endpoint, "/chat/completions") != NULL;
+    if (is_deepseek && !has_chat_path) {
+        strncpy(endpoint, DEFAULT_AI_ENDPOINT, endpoint_len - 1);
+        endpoint[endpoint_len - 1] = '\0';
+    }
+}
+
 static bool process_clip_response(stSchedCtxTdf *ctx, const char *line)
 {
     if (strncmp(line, "OK:", 3) == 0) {
@@ -51,21 +90,28 @@ static bool process_clip_response(stSchedCtxTdf *ctx, const char *line)
         strncpy(req.text, text, sizeof(req.text) - 1);
         req.caller = NULL;
         if (ctx->qhAiTranslate != NULL) {
-            (void)xQueueSend(ctx->qhAiTranslate, &req, 0);
+            if (xQueueSend(ctx->qhAiTranslate, &req, 0) != pdPASS) {
+                ESP_LOGW(TAG, "AI translate queue full");
+                translate_on_clip_error();
+                return true;
+            }
+        } else {
+            ESP_LOGW(TAG, "AI translate queue unavailable");
+            translate_on_clip_error();
+            return true;
         }
-        cdc_publish_display(ctx->qhWifiDisplay, "Wait...");
         return true;
     }
 
     if (strcmp(line, "EMPTY") == 0) {
         ESP_LOGI(TAG, "CLIP EMPTY");
-        cdc_publish_display(ctx->qhWifiDisplay, "CB:empt");
+        translate_on_clip_empty();
         return true;
     }
 
     if (strncmp(line, "ERR:", 4) == 0) {
         ESP_LOGW(TAG, "CLIP ERR: %s", line + 4);
-        cdc_publish_display(ctx->qhWifiDisplay, "CB:err");
+        translate_on_clip_error();
         return true;
     }
 
@@ -78,7 +124,6 @@ static void route_rgb_command(stSchedCtxTdf *ctx, const char *payload)
         return;
     }
 
-    /* RGB:255,128,0 → 颜色值：匹配调色板后走 apply_rgb_state */
     if (payload[0] >= '0' && payload[0] <= '9') {
         int r = 0, g = 0, b = 0;
         if (sscanf(payload, "%d,%d,%d", &r, &g, &b) == 3) {
@@ -90,7 +135,6 @@ static void route_rgb_command(stSchedCtxTdf *ctx, const char *payload)
         return;
     }
 
-    /* RGB:effect:xxx → 效果切换 */
     if (strncmp(payload, "effect:", 7) == 0) {
         const char *effect_str = payload + 7;
         rgb_effect_t effect;
@@ -110,7 +154,6 @@ static void route_rgb_command(stSchedCtxTdf *ctx, const char *payload)
         return;
     }
 
-    /* RGB:bright:0~10 → 亮度调节 */
     if (strncmp(payload, "bright:", 7) == 0) {
         int level = atoi(payload + 7);
         fn_actions_rgb_set_brightness(ctx, (uint8_t)(level < 0 ? 0 : (level > 10 ? 10 : level)));
@@ -128,7 +171,6 @@ static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
 
     cfg_command_t cfg_cmd = {0};
 
-    /* CFG:key:sk-xxx → NVS key = "api_key" */
     if (strncmp(payload, "key:", 4) == 0) {
         const char *value = payload + 4;
         if (value[0] == '\0') {
@@ -137,9 +179,7 @@ static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
         }
         strncpy(cfg_cmd.nvs_key, "api_key", sizeof(cfg_cmd.nvs_key) - 1);
         strncpy(cfg_cmd.nvs_value, value, sizeof(cfg_cmd.nvs_value) - 1);
-    }
-    /* CFG:endpoint:https://... → NVS key = "api_endpoint" */
-    else if (strncmp(payload, "endpoint:", 9) == 0) {
+    } else if (strncmp(payload, "endpoint:", 9) == 0) {
         const char *value = payload + 9;
         if (value[0] == '\0') {
             cdc_write_string("CFG:err:empty_value\n");
@@ -147,9 +187,8 @@ static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
         }
         strncpy(cfg_cmd.nvs_key, "api_endpoint", sizeof(cfg_cmd.nvs_key) - 1);
         strncpy(cfg_cmd.nvs_value, value, sizeof(cfg_cmd.nvs_value) - 1);
-    }
-    /* CFG:wifi:ssid:xxx → NVS key = "wifi_ssid" */
-    else if (strncmp(payload, "wifi:ssid:", 10) == 0) {
+        normalize_endpoint_value(cfg_cmd.nvs_value, sizeof(cfg_cmd.nvs_value));
+    } else if (strncmp(payload, "wifi:ssid:", 10) == 0) {
         const char *value = payload + 10;
         if (value[0] == '\0') {
             cdc_write_string("CFG:err:empty_value\n");
@@ -157,9 +196,7 @@ static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
         }
         strncpy(cfg_cmd.nvs_key, "wifi_ssid", sizeof(cfg_cmd.nvs_key) - 1);
         strncpy(cfg_cmd.nvs_value, value, sizeof(cfg_cmd.nvs_value) - 1);
-    }
-    /* CFG:wifi:pwd:xxx → NVS key = "wifi_password" */
-    else if (strncmp(payload, "wifi:pwd:", 9) == 0) {
+    } else if (strncmp(payload, "wifi:pwd:", 9) == 0) {
         const char *value = payload + 9;
         if (value[0] == '\0') {
             cdc_write_string("CFG:err:empty_value\n");
@@ -167,8 +204,7 @@ static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
         }
         strncpy(cfg_cmd.nvs_key, "wifi_password", sizeof(cfg_cmd.nvs_key) - 1);
         strncpy(cfg_cmd.nvs_value, value, sizeof(cfg_cmd.nvs_value) - 1);
-    }
-    else {
+    } else {
         cdc_write_string("CFG:err:unknown_field\n");
         ESP_LOGW(TAG, "unknown CFG field: %s", payload);
         return;
@@ -182,10 +218,8 @@ static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
 void cdc_app_send_clip(stSchedCtxTdf *ctx)
 {
     (void)ctx;
-    cdc_notify_clip_sent();
-    s_clip_pending = true;
-    cdc_write_string("CLIP\n");
-    ESP_LOGI(TAG, "CLIP sent, waiting for PC response");
+    s_clip_send_requested = true;
+    ESP_LOGI(TAG, "CLIP send requested");
 }
 
 void cdc_app_send_prompt(stSchedCtxTdf *ctx, uint8_t slot)
@@ -208,50 +242,50 @@ void task_cdc(void *pvParameters)
     stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
     ESP_LOGI(TAG, "task running");
 
-    uint8_t line_buf[CDC_LINE_BUF_SIZE];
     int line_pos = 0;
 
     while (1) {
-        /* ── CLIP 超时检查 ── */
+        if (s_clip_send_requested) {
+            s_clip_send_requested = false;
+            cdc_notify_clip_sent();
+            s_clip_pending = true;
+            cdc_write_string("CLIP\n");
+            ESP_LOGI(TAG, "CLIP sent, waiting for PC response");
+        }
+
         if (s_clip_pending) {
             uint32_t elapsed = cdc_clip_elapsed_ms();
             if (elapsed >= CLIP_TIMEOUT_MS) {
-                ESP_LOGW(TAG, "CLIP timeout — PC offline");
-                cdc_publish_display(ctx->qhWifiDisplay, "PC:Off");
+                ESP_LOGW(TAG, "CLIP timeout, no PC clipboard response");
+                translate_on_pc_off();
                 s_clip_pending = false;
             }
         }
 
-        /* ── 读 CDC 字节 ── */
-        uint8_t byte_buf[64];
-        int n = cdc_read_bytes(byte_buf, (int)sizeof(byte_buf));
+        int n = cdc_read_bytes(s_byte_buf, (int)sizeof(s_byte_buf));
         if (n <= 0) {
             vTaskDelay(pdMS_TO_TICKS(CDC_TASK_TICK_MS));
             continue;
         }
 
-        /* ── 逐字节写入行缓冲 ── */
         for (int i = 0; i < n; i++) {
-            uint8_t ch = byte_buf[i];
+            uint8_t ch = s_byte_buf[i];
 
-            /* 跳过 \r */
             if (ch == '\r') {
                 continue;
             }
 
-            /* 遇到 \n → 解析当前行 */
             if (ch == '\n') {
-                line_buf[line_pos] = '\0';
+                s_line_buf[line_pos] = '\0';
                 line_pos = 0;
 
-                if (line_buf[0] == '\0') {
-                    continue;  /* 空行跳过 */
+                if (s_line_buf[0] == '\0') {
+                    continue;
                 }
 
-                const char *line = (const char *)line_buf;
+                const char *line = (const char *)s_line_buf;
                 ESP_LOGI(TAG, "rx: %s", line);
 
-                /* ── CLIP 响应（OK: / EMPTY / ERR:）── */
                 if (s_clip_pending &&
                     (strncmp(line, "OK:", 3) == 0 ||
                      strncmp(line, "EMPTY", 5) == 0 ||
@@ -261,39 +295,26 @@ void task_cdc(void *pvParameters)
                     continue;
                 }
 
-                /* ── 命令路由 ── */
-                /* CLIP — PC 端可能回传确认（echo），忽略不做处理 */
                 if (strcmp(line, "PING") == 0) {
                     cdc_write_string("PONG:SmartKB\n");
                     continue;
                 }
                 if (strcmp(line, "CLIP") == 0) {
                     continue;
-                }
-                /* OK: / EMPTY / ERR: — 剪贴板响应（可能非 CLIP 上下文） */
-                else if (strncmp(line, "OK:", 3) == 0 ||
-                         strcmp(line, "EMPTY") == 0 ||
-                         strncmp(line, "ERR:", 4) == 0) {
+                } else if (strncmp(line, "OK:", 3) == 0 ||
+                           strcmp(line, "EMPTY") == 0 ||
+                           strncmp(line, "ERR:", 4) == 0) {
                     (void)process_clip_response(ctx, line);
-                }
-                /* RGB: → qhRgbCommand */
-                else if (strncmp(line, "RGB:", 4) == 0) {
+                } else if (strncmp(line, "RGB:", 4) == 0) {
                     route_rgb_command(ctx, line + 4);
-                }
-                /* CFG: → qhCfgCommand */
-                else if (strncmp(line, "CFG:", 4) == 0) {
+                } else if (strncmp(line, "CFG:", 4) == 0) {
                     route_cfg_command(ctx, line + 4);
-                }
-                /* REBOOT → 软重启 */
-                else if (strcmp(line, "REBOOT") == 0) {
+                } else if (strcmp(line, "REBOOT") == 0) {
                     ESP_LOGW(TAG, "REBOOT command received, restarting...");
                     cdc_write_string("BYE\n");
                     vTaskDelay(pdMS_TO_TICKS(200));
                     esp_restart();
-                }
-                /* 未知命令 → ERR:unknown:CMD */
-                else {
-                    /* 截断超长命令名以适应 64 字节响应缓冲 */
+                } else {
                     char err_response[64];
                     char short_cmd[48];
                     strncpy(short_cmd, line, sizeof(short_cmd) - 1);
@@ -303,13 +324,10 @@ void task_cdc(void *pvParameters)
                     cdc_write_string(err_response);
                     ESP_LOGW(TAG, "unknown command: %s", line);
                 }
-            }
-            /* 普通字节 → 追加到行缓冲 */
-            else {
+            } else {
                 if (line_pos < (CDC_LINE_BUF_SIZE - 1)) {
-                    line_buf[line_pos++] = ch;
+                    s_line_buf[line_pos++] = ch;
                 } else {
-                    /* 行溢出，丢弃并重置 */
                     ESP_LOGW(TAG, "line buffer overflow, discarding");
                     line_pos = 0;
                 }
