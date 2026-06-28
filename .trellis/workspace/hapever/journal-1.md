@@ -1076,3 +1076,48 @@ Removed Fn indicator that overrode user color; rewrote CDC route_rgb_command to 
 ### Next Steps
 
 - None - task complete
+
+## Session 30: Clipboard Translation Debug Progress
+
+**Date**: 2026-06-27
+**Task**: clipboard-translation-debug
+**Branch**: fix-rgb-led
+
+### Summary
+
+Continued debugging the SmartKB clipboard translation flow. The pipeline progressed from resets / TLS failures to receiving an AI translation result, but the result content is still incorrect and needs follow-up.
+
+### Progress
+
+- Moved clipboard translation toward the agreed MVP: Fn+T/Fn+C request PC clipboard, firmware sends text to AI, OLED shows short status, translated result returns to the PC clipboard path only.
+- Kept translated output out of HID typing / auto-paste.
+- Moved slow CDC/OLED work out of Fn callback paths.
+- Fixed AI task stack pressure by using heap buffers for large AI request/response data and increasing AI stack.
+- Fixed HTTPS setup by attaching ESP-IDF certificate bundle in ai_client.
+- Switched to ESP-IDF large single-app partition after TLS certificate bundle pushed firmware over the 1MB factory partition.
+- Reduced keyboard row settle busy wait after watchdog backtrace pointed at keyboard_scan -> esp_rom_delay_us.
+- Reduced false CLIP timeout risk by removing PC App post-connect read delay and extending firmware CLIP timeout.
+- Added WiFi disconnect reason logging for tomorrow's WiFi failure diagnosis.
+
+### Current Status
+
+In progress. User tested late at night and reported that translation now returns a result, but the translation result is wrong. Do not archive yet.
+
+### Next Steps
+
+- Inspect exact clipboard text sent from PC App as OK:<text>.
+- Inspect JSON body / prompt created by build_request_json().
+- Verify detect_language() and from/to language mapping in ai_app.c.
+- Check whether response content is truncated or sanitized incorrectly before CDC AI:<text>.
+- Use the next `wifi: disconnected reason=<n>` log to diagnose WiFi connection failure.
+- Keep Claude Code's WebUI work separate, especially pc_app/static/index.html.
+
+### Testing
+
+- py_compile for pc_app/main.py passed after reducing PC App changes to translation minimum.
+- Incremental git diff --check checks passed for touched files.
+- User reported firmware compile success after partition adjustment and runtime progress to AI response.
+
+### Status
+
+[→] In progress - continue tomorrow.
