@@ -1154,3 +1154,36 @@ Completed clipboard translation flow, fixed DeepSeek endpoint/auth/TLS handling,
 ### Next Steps
 
 - None - task complete
+
+
+## Session 31: Keymap physical key alignment
+
+**Date**: 2026-06-28
+**Task**: Keymap physical key alignment
+**Branch**: `main`
+
+### Summary
+
+Aligned tested physical keymap positions for F-row, Right Shift, Space, Up, and Right Win after Keyboard Test Utility validation.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1f1fa76` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
