@@ -1,7 +1,9 @@
 #include "display_app.h"
 #include "keymap.h"
+#include "translate_app.h"
 #include <stdarg.h>
 #include <stdio.h>
+#include <string.h>
 
 static const char *TAG = "display";
 
@@ -62,7 +64,10 @@ void task_display(void *pvParameters)
     bool wifi_valid = false;
     const char *last_key = "--";
     stats_snapshot_t stats = {0};
+    char translate_status[9] = {0};
+    char last_translate_status[9] = {0};
 
+    display_write_line(0, "");
     display_write_line(9, "SmartKB");
     display_write_line(8, "WiFi:--");
     display_write_line(7, "Key:--");
@@ -80,6 +85,17 @@ void task_display(void *pvParameters)
 
         if (wifi_valid) {
             display_write_line(8, "%s", wifi_msg.text);
+        }
+
+        if (translate_get_status(translate_status, sizeof(translate_status))) {
+            if (strcmp(translate_status, last_translate_status) != 0) {
+                display_write_line(0, "%s", translate_status);
+                snprintf(last_translate_status, sizeof(last_translate_status),
+                         "%s", translate_status);
+            }
+        } else if (last_translate_status[0] != '\0') {
+            display_write_line(0, "");
+            last_translate_status[0] = '\0';
         }
 
         display_write_line(9, "SmartKB");

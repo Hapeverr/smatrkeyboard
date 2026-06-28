@@ -101,6 +101,28 @@ def _make_key_preview(key: str) -> str:
     return key[:3] + "..." + key[-4:]
 
 
+def normalize_api_key(value: str) -> str:
+    """Normalize a user-entered API key before sending it to firmware."""
+    key = (value or "").strip().strip('"').strip("'").strip()
+    if key.startswith("Bearer "):
+        key = key[7:].strip()
+    return key
+
+
+def normalize_endpoint(value: str) -> str:
+    """Normalize a user-entered API endpoint before sending it to firmware."""
+    endpoint = (value or "").strip().strip('"').strip("'").strip()
+    while endpoint.startswith(":"):
+        endpoint = endpoint[1:].strip()
+    endpoint = endpoint.replace("https://:", "https://", 1)
+    endpoint = endpoint.replace("http://:", "http://", 1)
+    endpoint = endpoint.rstrip("/")
+    is_deepseek = endpoint.startswith("https://api.deepseek.com") or endpoint.startswith("http://api.deepseek.com")
+    if is_deepseek and "/chat/completions" not in endpoint:
+        endpoint = "https://api.deepseek.com/v1/chat/completions"
+    return endpoint
+
+
 def _persist_state():
     """Persist current state cache to config JSON (call after any state change)."""
     data = read_config_data()
@@ -606,11 +628,17 @@ def create_app() -> FastAPI:
             cfg_type = data.get("type", "")
             value = data.get("value", "")
             if cfg_type == "key":
+                value = normalize_api_key(value)
+                if not value.startswith("sk-"):
+                    return JSONResponse({"ok": False, "error": "invalid api key"}, 400)
                 send_to_esp32(f"CFG:key:{value}")
                 g_ai_state["key_configured"] = bool(value)
                 g_ai_state["key_preview"] = _make_key_preview(value)
                 _persist_state()
             elif cfg_type == "endpoint":
+                value = normalize_endpoint(value)
+                if not (value.startswith("https://") or value.startswith("http://")):
+                    return JSONResponse({"ok": False, "error": "invalid endpoint"}, 400)
                 send_to_esp32(f"CFG:endpoint:{value}")
                 g_ai_state["endpoint_configured"] = bool(value)
                 g_ai_state["endpoint_preview"] = value[:50] if value else ""

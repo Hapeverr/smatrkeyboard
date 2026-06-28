@@ -729,14 +729,24 @@ async function saveConfig(){
   const ep=document.getElementById('api-endpoint').value.trim();
   if(!key&&!ep)return toast('请填写 API Key 或端点',false);
   let ok=true;
-  if(key){const r=await api('POST','/api/config',{type:'key',value:key});ok=ok&&r.ok}
-  if(ep){const r=await api('POST','/api/config',{type:'endpoint',value:ep});ok=ok&&r.ok}
+  let error='';
+  if(key){
+    const r=await api('POST','/api/config',{type:'key',value:key});
+    ok=ok&&r.ok;
+    if(!r.ok)error=r.error||'API Key 无效';
+    else document.getElementById('api-key').value='';
+  }
+  if(ep){
+    const r=await api('POST','/api/config',{type:'endpoint',value:ep});
+    ok=ok&&r.ok;
+    if(!r.ok)error=r.error||'端点无效';
+  }
   if(ok){
     toast('配置已发送到键盘',true);
     /* 保存成功后立即刷新状态展示 */
     setTimeout(pollStatus,500);
   }else{
-    toast('发送失败，请检查连接',ok);
+    toast(error||'发送失败，请检查连接',false);
   }
 }
 

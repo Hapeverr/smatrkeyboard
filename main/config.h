@@ -66,7 +66,7 @@ extern "C" {
 #define KEYBOARD_SCAN_MS  5
 
 /* Delay after driving a row low before reading columns, for matrix settle. */
-#define KEYBOARD_ROW_SETTLE_US  500U
+#define KEYBOARD_ROW_SETTLE_US  50U
 
 /* ------------------------------------------------------------------------
  * I2C0 Bus — shared by SSD1309 OLED + MPU6050 IMU

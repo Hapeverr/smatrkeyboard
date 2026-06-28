@@ -12,15 +12,20 @@
 #define SMARTKB_TRANSLATE_APP_H
 
 #include "config.h"
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 bool translate_is_active(void);
-void translate_enter(void);
+bool translate_get_status(char *buf, size_t buf_size);
+bool translate_enter(void);
 void translate_exit(void);
 void translate_on_result(const char *result);
+void translate_on_clip_empty(void);
+void translate_on_pc_off(void);
+void translate_on_clip_error(void);
 
 #ifdef __cplusplus
 }
