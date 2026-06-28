@@ -1121,3 +1121,36 @@ In progress. User tested late at night and reported that translation now returns
 ### Status
 
 [→] In progress - continue tomorrow.
+
+
+## Session 30: Clipboard translation and WebUI wrap-up
+
+**Date**: 2026-06-28
+**Task**: Clipboard translation and WebUI wrap-up
+**Branch**: `main`
+
+### Summary
+
+Completed clipboard translation flow, fixed DeepSeek endpoint/auth/TLS handling, returned AI results to PC clipboard, finalized WebUI config feedback, and added administrator manual.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ed74aa2` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 29
-- **Last Active**: 2026-06-27
+- **Total Sessions**: 30
+- **Last Active**: 2026-06-28
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1078 | Active |
+| `journal-1.md` | ~1156 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 30 | 2026-06-28 | Clipboard translation and WebUI wrap-up | `ed74aa2` | `main` |
 | 29 | 2026-06-27 | RGB LED: unify Fn+WebUI path, NVS persistence, remap shortcuts | `6874367` | `fix-rgb-led` |
 | 28 | 2026-06-27 | Native USB CDC port separation | `94b94c9` | `fix-rgb-led` |
 | 27 | 2026-06-27 | OLED debug: fix display init, font, layout, and translate status | `c193dc5` | `main` |
