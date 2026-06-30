@@ -62,8 +62,8 @@ extern "C" {
                    COL_GPIO_12, COL_GPIO_13, COL_GPIO_14, COL_GPIO_15, \
                    COL_GPIO_16}
 
-/* Scan interval — 5ms per FreeRTOS tick, also serves as debounce. */
-#define KEYBOARD_SCAN_MS  5
+/* Scan interval. With CONFIG_FREERTOS_HZ=100, one tick is 10ms. */
+#define KEYBOARD_SCAN_MS  10
 
 /* Delay after driving a row low before reading columns, for matrix settle. */
 #define KEYBOARD_ROW_SETTLE_US  50U
@@ -82,6 +82,21 @@ extern "C" {
 #define OLED_I2C_ADDR      0x3C
 #define MPU6050_I2C_ADDR   0x68
 #define MPU6050_I2C_ALT_ADDR  0x69
+
+/* ------------------------------------------------------------------------
+ * Pose / posture warning
+ * ------------------------------------------------------------------------ */
+
+#define SMARTKB_POSE_ENABLED        1
+#define SMARTKB_POSE_I2C_SCAN_ON_INIT  0
+#define POSE_ACCEL_X_SIGN           1
+#define POSE_ACCEL_Y_SIGN           1
+#define POSE_ACCEL_Z_SIGN           -1
+#define POSE_TASK_PERIOD_MS         100U
+#define POSE_WARNING_DEG            15.0f
+#define POSE_WARNING_STREAK_COUNT   2U
+#define POSE_WARNING_BEEP_MS        400U
+#define POSE_WARNING_COOLDOWN_MS    5000U
 
 /* ------------------------------------------------------------------------
  * Buzzer — LEDC PWM
@@ -136,6 +151,7 @@ typedef struct {
     float pitch;
     float roll;
     float yaw;
+    float tilt;
 } pose_data_t;
 
 /** Generic display message (e.g. status text from WiFi task). */

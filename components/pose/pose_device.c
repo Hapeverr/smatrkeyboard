@@ -87,6 +87,9 @@ static const char *TAG = "pose";
 static i2c_master_dev_handle_t s_mpu6050_dev;
 static bool s_mpu6050_online;
 static uint8_t s_mpu6050_addr = MPU6050_I2C_ADDR;
+#if SMARTKB_POSE_I2C_SCAN_ON_INIT
+static bool s_i2c_scan_logged;
+#endif
 
 /* ====================================================================
  * 内部辅助函数（static = 外部不可见）
@@ -157,6 +160,29 @@ static esp_err_t pose_read_regs(uint8_t start_reg, uint8_t *data, size_t len)
                                         I2C0_TIMEOUT_MS);    /* 超时 100ms       */
 }
 
+static void pose_log_i2c_scan_once(i2c_master_bus_handle_t bus_handle)
+{
+#if SMARTKB_POSE_I2C_SCAN_ON_INIT
+    if (s_i2c_scan_logged) {
+        return;
+    }
+    s_i2c_scan_logged = true;
+
+    ESP_LOGI(TAG, "I2C scan begin (7-bit, 0x03..0x77)");
+    uint8_t found_count = 0;
+    for (uint8_t addr = 0x03; addr <= 0x77; addr++) {
+        esp_err_t ret = i2c_master_probe(bus_handle, addr, I2C0_TIMEOUT_MS);
+        if (ret == ESP_OK) {
+            found_count++;
+            ESP_LOGI(TAG, "I2C scan found 0x%02X", addr);
+        }
+    }
+    ESP_LOGI(TAG, "I2C scan done, found %u device(s)", found_count);
+#else
+    (void)bus_handle;
+#endif
+}
+
 static esp_err_t pose_select_i2c_address(i2c_master_bus_handle_t bus_handle)
 {
     const uint8_t addrs[] = {MPU6050_I2C_ADDR, MPU6050_I2C_ALT_ADDR};
@@ -211,6 +237,8 @@ void pose_init(void)
         s_mpu6050_online = false;
         return;
     }
+
+    pose_log_i2c_scan_once(bus_handle);
 
     esp_err_t ret = pose_select_i2c_address(bus_handle);
     if (ret != ESP_OK) {

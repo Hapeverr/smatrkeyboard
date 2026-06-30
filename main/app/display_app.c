@@ -55,6 +55,17 @@ static void drain_keyboard_queue(QueueHandle_t queue, const char **last_key)
     }
 }
 
+static void drain_pose_queue(QueueHandle_t queue, pose_data_t *pose, bool *valid)
+{
+    if (queue == NULL || pose == NULL || valid == NULL) {
+        return;
+    }
+
+    while (xQueueReceive(queue, pose, 0) == pdPASS) {
+        *valid = true;
+    }
+}
+
 void task_display(void *pvParameters)
 {
     stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
@@ -64,6 +75,8 @@ void task_display(void *pvParameters)
     bool wifi_valid = false;
     const char *last_key = "--";
     stats_snapshot_t stats = {0};
+    pose_data_t pose = {0};
+    bool pose_valid = false;
     char translate_status[9] = {0};
     char last_translate_status[9] = {0};
 
@@ -77,6 +90,7 @@ void task_display(void *pvParameters)
     while (1) {
         drain_wifi_queue(ctx->qhWifiDisplay, &wifi_msg, &wifi_valid);
         drain_keyboard_queue(ctx->qhKeyboardDisplay, &last_key);
+        drain_pose_queue(ctx->qhPoseDisplay, &pose, &pose_valid);
         stats_get_snapshot(&stats);
 
         if (stats.has_key) {
@@ -101,8 +115,12 @@ void task_display(void *pvParameters)
         display_write_line(9, "SmartKB");
         display_write_line(7, "Key:%s", last_key);
         display_write_line(6, "WPM:%03u", (unsigned)display_wpm(stats.wpm));
-        display_write_line(5, "CNT:%04lu",
-                           (unsigned long)(stats.session_presses % 10000U));
+        if (pose_valid && pose.tilt > POSE_WARNING_DEG) {
+            display_write_line(5, "POSE!");
+        } else {
+            display_write_line(5, "CNT:%04lu",
+                               (unsigned long)(stats.session_presses % 10000U));
+        }
 
         vTaskDelay(pdMS_TO_TICKS(DISPLAY_REFRESH_MS));
     }
