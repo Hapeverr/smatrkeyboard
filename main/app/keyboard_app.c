@@ -25,6 +25,12 @@ static void keyboard_publish_event(QueueHandle_t queue,
     (void)xQueueSend(queue, event, 0);
 }
 
+static TickType_t keyboard_scan_delay_ticks(void)
+{
+    TickType_t ticks = pdMS_TO_TICKS(KEYBOARD_SCAN_MS);
+    return ticks > 0 ? ticks : 1;
+}
+
 /**
  * @brief FreeRTOS 键盘扫描任务入口
  *
@@ -63,8 +69,8 @@ void task_keyboard(void *pvParameters)
             keyboard_publish_event(ctx->qhKeyboardDisplay, &events[i]);
         }
 
-        /* ---- 第 4 步：睡 5ms，等按键抖动过去再扫下一轮 ---- */
-        /* pdMS_TO_TICKS(5)：把毫秒转成 FreeRTOS tick 数 */
-        vTaskDelay(pdMS_TO_TICKS(KEYBOARD_SCAN_MS));
+        /* ---- 第 4 步：睡一个扫描周期，等按键抖动过去再扫下一轮 ---- */
+        /* pdMS_TO_TICKS()：把毫秒转成 FreeRTOS tick 数 */
+        vTaskDelay(keyboard_scan_delay_ticks());
     }
 }
