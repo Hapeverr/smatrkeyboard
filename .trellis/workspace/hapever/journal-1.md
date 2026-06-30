@@ -1187,3 +1187,36 @@ Aligned tested physical keymap positions for F-row, Right Shift, Space, Up, and 
 ### Next Steps
 
 - None - task complete
+
+
+## Session 32: MPU6050 posture detection tuning
+
+**Date**: 2026-06-30
+**Task**: MPU6050 posture detection tuning
+**Branch**: `main`
+
+### Summary
+
+Diagnosed MPU6050 address bring-up as board-side hardware failure, added gated I2C scan diagnostics, tuned posture detection for backside-mounted MPU6050 with 15 degree tilt threshold and queue draining, and fixed keyboard scan WDT by ensuring a nonzero FreeRTOS delay.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `cb20ac9` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 31
-- **Last Active**: 2026-06-28
+- **Total Sessions**: 32
+- **Last Active**: 2026-06-30
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1189 | Active |
+| `journal-1.md` | ~1222 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 32 | 2026-06-30 | MPU6050 posture detection tuning | `cb20ac9` | `main` |
 | 31 | 2026-06-28 | Keymap physical key alignment | `1f1fa76` | `main` |
 | 30 | 2026-06-28 | Clipboard translation and WebUI wrap-up | `ed74aa2` | `main` |
 | 29 | 2026-06-27 | RGB LED: unify Fn+WebUI path, NVS persistence, remap shortcuts | `6874367` | `fix-rgb-led` |
