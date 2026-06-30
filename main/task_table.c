@@ -97,6 +97,7 @@ enum {
 #else
     TASK_IDX_KEYBOARD = 0,
     TASK_IDX_DISPLAY,
+#if SMARTKB_POSE_ENABLED
     TASK_IDX_POSE,
     TASK_IDX_HID,
     TASK_IDX_BUZZER,
@@ -106,6 +107,17 @@ enum {
     TASK_IDX_CDC,
     TASK_IDX_CFG,
     TASK_IDX_AI,
+#else
+    TASK_IDX_POSE = TASK_IDX_DISABLED,
+    TASK_IDX_HID = 2,
+    TASK_IDX_BUZZER,
+    TASK_IDX_WIFI,
+    TASK_IDX_STATS,
+    TASK_IDX_RGB,
+    TASK_IDX_CDC,
+    TASK_IDX_CFG,
+    TASK_IDX_AI,
+#endif
 #endif
 };
 
@@ -131,14 +143,16 @@ stSchedTaskCfgTdf taskTable[] = {
         .ulStackSize = DISPLAY_STACK,
         .ucPriority  = DISPLAY_PRIO,
     },
+#if SMARTKB_POSE_ENABLED
     {
         .pcName      = "pose",
         .pfnTask     = task_pose,
         .pfnInit     = pose_init,
-        .ulPeriodMs  = 50,
+        .ulPeriodMs  = POSE_TASK_PERIOD_MS,
         .ulStackSize = POSE_STACK,
         .ucPriority  = POSE_PRIO,
     },
+#endif
 #endif
     {
         .pcName      = "hid",
@@ -241,7 +255,7 @@ stSchedQueueCfgTdf queueTable[] = {
     [SchedQueuePoseDisplay] = {
         .ulItemSize = sizeof(pose_data_t),
         .ulMaxItems = POSE_DISPLAY_QSIZE,
-        .iTaskA     = SMARTKB_DEVBOARD_MODE ? TASK_IDX_DISABLED : TASK_IDX_POSE,
+        .iTaskA     = (SMARTKB_DEVBOARD_MODE || !SMARTKB_POSE_ENABLED) ? TASK_IDX_DISABLED : TASK_IDX_POSE,
         .iTaskB     = SMARTKB_DEVBOARD_MODE ? TASK_IDX_DISABLED : TASK_IDX_DISPLAY,
     },
     [SchedQueueWifiDisplay] = {
@@ -253,7 +267,7 @@ stSchedQueueCfgTdf queueTable[] = {
     [SchedQueueBuzzerCommand] = {
         .ulItemSize = sizeof(buzzer_command_t),
         .ulMaxItems = BUZZER_COMMAND_QSIZE,
-        .iTaskA     = SMARTKB_DEVBOARD_MODE ? TASK_IDX_DISABLED : TASK_IDX_POSE,
+        .iTaskA     = (SMARTKB_DEVBOARD_MODE || !SMARTKB_POSE_ENABLED) ? TASK_IDX_DISABLED : TASK_IDX_POSE,
         .iTaskB     = SMARTKB_DEVBOARD_MODE ? TASK_IDX_DISABLED : TASK_IDX_BUZZER,
     },
     [SchedQueueRgbCommand] = {
