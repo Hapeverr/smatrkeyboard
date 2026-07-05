@@ -30,9 +30,35 @@ static const char *TAG = "ai_client";
 #define NVS_KEY_API_KEY        "api_key"
 #define NVS_KEY_API_ENDPOINT   "api_endpoint"
 #define DEFAULT_ENDPOINT       "https://api.deepseek.com/v1/chat/completions"
-#define MAX_RESPONSE_LEN        8192
+#define MAX_RESPONSE_LEN       16384
 #define MAX_API_KEY_LEN         128
-#define MAX_POST_DATA_LEN      4096
+#define MAX_POST_DATA_LEN      16384
+#define CHAT_HISTORY_MAX       28
+
+static char s_chat_history[CHAT_HISTORY_MAX][1024];
+static int s_chat_head;
+static int s_chat_count;
+
+static void chat_history_push(const char *s)
+{
+    if (s == NULL || s[0] == '\0') {
+        return;
+    }
+
+    strncpy(s_chat_history[s_chat_head], s, sizeof(s_chat_history[0]) - 1);
+    s_chat_history[s_chat_head][sizeof(s_chat_history[0]) - 1] = '\0';
+    s_chat_head = (s_chat_head + 1) % CHAT_HISTORY_MAX;
+    if (s_chat_count < CHAT_HISTORY_MAX) {
+        s_chat_count++;
+    }
+}
+
+void chat_history_clear(void)
+{
+    s_chat_head = 0;
+    s_chat_count = 0;
+    memset(s_chat_history, 0, sizeof(s_chat_history));
+}
 
 /* ========================================================================
  * NVS 读取辅助
@@ -187,25 +213,88 @@ static bool parse_response_json(const char *json_str, char *result, int result_m
  * 请求 JSON 构造
  * ======================================================================== */
 
+static const char *ai_action_name(ai_action_t action)
+{
+    switch (action) {
+    case AI_ACTION_TRANSLATE:      return "translate";
+    case AI_ACTION_EXPLAIN_CODE:   return "explain_code";
+    case AI_ACTION_SUMMARIZE_TEXT: return "summarize_text";
+    case AI_ACTION_CHAT:           return "chat";
+    default:                       return "translate";
+    }
+}
+
+static void build_system_prompt(char *buf, size_t buf_len,
+                                ai_action_t action,
+                                const char *from_lang,
+                                const char *to_lang)
+{
+    if (buf == NULL || buf_len == 0) {
+        return;
+    }
+
+    switch (action) {
+    case AI_ACTION_CHAT:
+        snprintf(buf, buf_len,
+                 "You are a helpful assistant. Answer concisely in the user's language.");
+        break;
+    case AI_ACTION_EXPLAIN_CODE:
+        snprintf(buf, buf_len,
+                 "You are a senior software engineer. Explain the selected "
+                 "code in Chinese. Cover purpose, control flow, key APIs, "
+                 "and possible risks. Be concise.");
+        break;
+    case AI_ACTION_SUMMARIZE_TEXT:
+        snprintf(buf, buf_len,
+                 "Summarize the selected text in Chinese. Only output the "
+                 "summary; do not ask clarifying questions or correct suspected "
+                 "typos. Preserve original terms. If unclear, summarize what is "
+                 "present. Limit to 3 bullets or under 180 Chinese chars.");
+        break;
+    case AI_ACTION_TRANSLATE:
+    default:
+        snprintf(buf, buf_len,
+                 "You are a translator. Translate from %s to %s. "
+                 "Only output the translated text, no explanations.",
+                 from_lang != NULL ? from_lang : "auto",
+                 to_lang != NULL ? to_lang : "zh");
+        break;
+    }
+}
+
 static int build_request_json(char *buf, size_t buf_len,
-                               const char *text, const char *from_lang,
-                               const char *to_lang)
+                               const char *text, ai_action_t action,
+                               const char *from_lang, const char *to_lang)
 {
     cJSON *root = cJSON_CreateObject();
     cJSON_AddStringToObject(root, "model", "deepseek-chat");
 
     cJSON *messages = cJSON_AddArrayToObject(root, "messages");
 
-    char system_prompt[256];
-    snprintf(system_prompt, sizeof(system_prompt),
-             "You are a translator. Translate from %s to %s. "
-             "Only output the translated text, no explanations.",
-             from_lang, to_lang);
+    char system_prompt[320];
+    build_system_prompt(system_prompt, sizeof(system_prompt),
+                        action, from_lang, to_lang);
 
     cJSON *sys_msg = cJSON_CreateObject();
     cJSON_AddStringToObject(sys_msg, "role", "system");
     cJSON_AddStringToObject(sys_msg, "content", system_prompt);
     cJSON_AddItemToArray(messages, sys_msg);
+
+    if (action == AI_ACTION_CHAT && s_chat_count > 0) {
+        int oldest = (s_chat_count < CHAT_HISTORY_MAX) ? 0 : s_chat_head;
+        for (int i = 0; i < s_chat_count; i++) {
+            int idx = (oldest + i) % CHAT_HISTORY_MAX;
+            if (s_chat_history[idx][0] == '\0') {
+                continue;
+            }
+
+            cJSON *history_msg = cJSON_CreateObject();
+            cJSON_AddStringToObject(history_msg, "role",
+                                    (i % 2 == 0) ? "user" : "assistant");
+            cJSON_AddStringToObject(history_msg, "content", s_chat_history[idx]);
+            cJSON_AddItemToArray(messages, history_msg);
+        }
+    }
 
     cJSON *user_msg = cJSON_CreateObject();
     cJSON_AddStringToObject(user_msg, "role", "user");
@@ -225,8 +314,8 @@ static int build_request_json(char *buf, size_t buf_len,
     }
     strncpy(buf, json_str, buf_len - 1);
     buf[buf_len - 1] = '\0';
-    ESP_LOGI(TAG, "request json len=%u, text len=%u, %s->%s",
-             (unsigned)len, (unsigned)strlen(text), from_lang, to_lang);
+    ESP_LOGI(TAG, "request json len=%u, text len=%u, action=%s",
+             (unsigned)len, (unsigned)strlen(text), ai_action_name(action));
     free(json_str);
     return (int)len;
 }
@@ -328,12 +417,15 @@ cleanup:
  * 公开 API
  * ======================================================================== */
 
-int ai_translate(const char *text, const char *from_lang, const char *to_lang,
-                 char *result, int result_max_len)
+int ai_run_action(const char *text, ai_action_t action,
+                  const char *from_lang, const char *to_lang,
+                  char *result, int result_max_len)
 {
-    if (text == NULL || from_lang == NULL || to_lang == NULL ||
-        result == NULL || result_max_len <= 0) {
+    if (text == NULL || result == NULL || result_max_len <= 0) {
         return AI_ERR_REQUEST_FAILED;
+    }
+    if (action < AI_ACTION_TRANSLATE || action > AI_ACTION_CHAT) {
+        action = AI_ACTION_TRANSLATE;
     }
 
     /* 检查 WiFi */
@@ -373,17 +465,22 @@ int ai_translate(const char *text, const char *from_lang, const char *to_lang,
     if (post_data == NULL) {
         return AI_ERR_REQUEST_FAILED;
     }
-    if (build_request_json(post_data, MAX_POST_DATA_LEN, text, from_lang, to_lang) < 0) {
+    if (build_request_json(post_data, MAX_POST_DATA_LEN, text, action,
+                           from_lang, to_lang) < 0) {
         free(post_data);
         return AI_ERR_REQUEST_FAILED;
     }
 
-    ESP_LOGI(TAG, "translate %s→%s: \"%.30s...\"", from_lang, to_lang, text);
+    ESP_LOGI(TAG, "AI action %s: \"%.30s...\"", ai_action_name(action), text);
 
     /* 首次请求 */
     int ret = do_translate_request(api_key, endpoint, post_data,
                                     result, result_max_len);
     if (ret == 0) {
+        if (action == AI_ACTION_CHAT) {
+            chat_history_push(text);
+            chat_history_push(result);
+        }
         free(post_data);
         return 0;
     }
@@ -419,8 +516,23 @@ int ai_translate(const char *text, const char *from_lang, const char *to_lang,
     ESP_LOGI(TAG, "retrying...");
     ret = do_translate_request(api_key, endpoint, post_data,
                                result, result_max_len);
+    if (ret == 0 && action == AI_ACTION_CHAT) {
+        chat_history_push(text);
+        chat_history_push(result);
+    }
     free(post_data);
     return ret;
+}
+
+int ai_translate(const char *text, const char *from_lang, const char *to_lang,
+                 char *result, int result_max_len)
+{
+    if (from_lang == NULL || to_lang == NULL) {
+        return AI_ERR_REQUEST_FAILED;
+    }
+
+    return ai_run_action(text, AI_ACTION_TRANSLATE, from_lang, to_lang,
+                         result, result_max_len);
 }
 
 /* ========================================================================

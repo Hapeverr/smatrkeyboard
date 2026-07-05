@@ -90,6 +90,10 @@ g_prompts = DEFAULT_PROMPTS.copy()
 g_rgb_state = {"r": 255, "g": 20, "b": 147, "effect": "solid", "brightness": 2}
 g_wifi_ssid = ""
 g_ai_state = {"key_configured": False, "key_preview": "", "endpoint_configured": False, "endpoint_preview": ""}
+g_pose_state = {"enabled": True, "last_status": "ready"}
+g_heatmap_state = {"demo": False, "counts": {}}
+g_ai_result_active = False
+g_ai_result_chunks: list[str] = []
 
 
 def _make_key_preview(key: str) -> str:
@@ -123,6 +127,18 @@ def normalize_endpoint(value: str) -> str:
     return endpoint
 
 
+def normalize_heatmap_key(value: str) -> str:
+    """Map firmware key names to WebUI heatmap labels."""
+    key = (value or "").strip()
+    aliases = {
+        "--": "",
+        "Spc": "Space",
+        "Bspc": "Bksp",
+        "PgDn": "PgDown",
+    }
+    return aliases.get(key, key)
+
+
 def _persist_state():
     """Persist current state cache to config JSON (call after any state change)."""
     data = read_config_data()
@@ -130,6 +146,8 @@ def _persist_state():
         "rgb": g_rgb_state.copy(),
         "wifi_ssid": g_wifi_ssid,
         "ai": g_ai_state.copy(),
+        "pose": g_pose_state.copy(),
+        "heatmap": g_heatmap_state.copy(),
     }
     write_config_data(data)
 
@@ -170,6 +188,12 @@ def load_config():
             ai = state.get("ai")
             if isinstance(ai, dict):
                 g_ai_state.update(ai)
+            pose = state.get("pose")
+            if isinstance(pose, dict):
+                g_pose_state.update(pose)
+            heatmap = state.get("heatmap")
+            if isinstance(heatmap, dict):
+                g_heatmap_state.update(heatmap)
     except Exception as e:
         logger.warning(f"Failed to load config: {e}")
 
@@ -298,7 +322,7 @@ def smartkb_handshake(ser: serial.Serial) -> bool:
 
         for b in data:
             if b == ord('\n'):
-                line = bytes(line_buf).decode("utf-8", errors="replace").strip()
+                line = bytes(line_buf).decode("utf-8", errors="replace").rstrip("\r")
                 line_buf.clear()
                 if line == SMARTKB_PONG:
                     return True
@@ -388,7 +412,7 @@ def serial_monitor_loop():
             if data:
                 for b in data:
                     if b == ord('\n'):
-                        line = bytes(line_buf).decode('utf-8', errors='replace').strip()
+                        line = bytes(line_buf).decode('utf-8', errors='replace').rstrip('\r')
                         line_buf.clear()
                         if line:
                             handle_esp32_message(line)
@@ -413,7 +437,7 @@ def serial_monitor_loop():
 
 def handle_esp32_message(line: str):
     """Parse and respond to ESP32 CDC commands."""
-    global g_last_wifi_status
+    global g_last_wifi_status, g_ai_result_active, g_ai_result_chunks
 
     if line == SMARTKB_PONG:
         return
@@ -454,14 +478,60 @@ def handle_esp32_message(line: str):
             elif payload.startswith("AI:"):
                 # Future: firmware reports AI config status
                 g_last_wifi_status = payload
+            elif payload.startswith("POSE:"):
+                pose_value = payload.split(":", 1)[1].strip().lower()
+                if pose_value in {"on", "enabled", "1", "true"}:
+                    g_pose_state["enabled"] = True
+                    g_pose_state["last_status"] = "enabled"
+                elif pose_value in {"off", "disabled", "0", "false"}:
+                    g_pose_state["enabled"] = False
+                    g_pose_state["last_status"] = "disabled"
+                else:
+                    g_pose_state["last_status"] = pose_value or "unknown"
+                _persist_state()
+            elif payload.startswith("KEY:"):
+                key_name = normalize_heatmap_key(payload.split(":", 1)[1])
+                if key_name:
+                    counts = g_heatmap_state.setdefault("counts", {})
+                    counts[key_name] = int(counts.get(key_name, 0)) + 1
             else:
                 g_last_wifi_status = payload
+
+    elif line == "AI:begin":
+        g_ai_result_active = True
+        g_ai_result_chunks = []
+        logger.info("AI result stream started")
+
+    elif line.startswith("AI:chunk:"):
+        chunk = line[len("AI:chunk:"):]
+        if g_ai_result_active:
+            g_ai_result_chunks.append(chunk)
+        else:
+            logger.warning("Ignoring AI chunk without AI:begin")
+
+    elif line == "AI:end":
+        if not g_ai_result_active:
+            logger.warning("Ignoring AI:end without AI:begin")
+            return
+
+        result = "".join(g_ai_result_chunks)
+        g_ai_result_active = False
+        g_ai_result_chunks = []
+        try:
+            pyperclip.copy(result)
+            print("[SmartKB] AI result copied to clipboard")
+            logger.info("AI streamed result copied to clipboard")
+        except Exception as e:
+            print(f"[SmartKB] AI clipboard write failed: {e}")
+            logger.error(f"AI clipboard write failed: {e}", exc_info=True)
 
     elif line.startswith("AI:"):
         result = line[3:]
         if result.startswith("err:"):
+            g_ai_result_active = False
+            g_ai_result_chunks = []
             print(f"[SmartKB] AI error: {result[4:]}")
-            logger.warning(f"AI translation failed: {result[4:]}")
+            logger.warning(f"AI action failed: {result[4:]}")
             return
 
         try:
@@ -517,6 +587,8 @@ def create_app() -> FastAPI:
             "rgb": g_rgb_state,
             "wifi_ssid": g_wifi_ssid,
             "ai": g_ai_state,
+            "pose": g_pose_state,
+            "heatmap": g_heatmap_state,
         }
 
     @app.get("/api/prompts")
@@ -539,9 +611,9 @@ def create_app() -> FastAPI:
                 if isinstance(prompts[idx], str):
                     merged[idx] = prompts[idx]
 
-            write_config_data({"prompts": merged.copy()})
             with g_prompt_lock:
                 g_prompts[:] = merged
+            save_config()
             return {"ok": True}
         except Exception as e:
             logger.error(f"Failed to save prompts: {e}", exc_info=True)
@@ -619,6 +691,27 @@ def create_app() -> FastAPI:
         """Send reboot command to ESP32."""
         send_to_esp32("REBOOT")
         return {"ok": True, "message": "ESP32 is restarting..."}
+
+    @app.post("/api/pose")
+    async def api_pose(request: Request):
+        """Set posture warning state: {"enabled": true|false}."""
+        try:
+            data = await request.json()
+            enabled = bool(data.get("enabled", True))
+            send_to_esp32(f"POSE:{'on' if enabled else 'off'}")
+            g_pose_state["enabled"] = enabled
+            g_pose_state["last_status"] = "enabled" if enabled else "disabled"
+            _persist_state()
+            return {"ok": True, "pose": g_pose_state}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    @app.post("/api/heatmap/reset")
+    async def api_heatmap_reset():
+        """Reset local keyboard heatmap counts."""
+        g_heatmap_state["counts"] = {}
+        _persist_state()
+        return {"ok": True, "heatmap": g_heatmap_state}
 
     @app.post("/api/config")
     async def api_config(request: Request):

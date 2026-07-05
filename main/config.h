@@ -165,9 +165,17 @@ typedef struct {
     char nvs_value[256];    /**< NVS 值（如 "sk-xxx", "https://..."）   */
 } cfg_command_t;
 
-/** AI 翻译请求 — 发送到 qhAiTranslate 队列 */
+typedef enum {
+    AI_ACTION_TRANSLATE = 0,
+    AI_ACTION_EXPLAIN_CODE,
+    AI_ACTION_SUMMARIZE_TEXT,
+    AI_ACTION_CHAT,
+} ai_action_t;
+
+/** AI 请求 — 发送到 qhAiTranslate 队列 */
 typedef struct {
-    char text[512];            /**< 待翻译文本                          */
+    ai_action_t action;        /**< AI action: translate / explain / summarize / chat */
+    char text[512];            /**< 待处理的剪贴板文本                    */
     TaskHandle_t caller;       /**< 调用方 task 句柄（预留回调通知）        */
 } ai_request_t;
 

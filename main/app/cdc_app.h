@@ -46,6 +46,18 @@ void task_cdc(void *pvParameters);
 void cdc_app_send_clip(stSchedCtxTdf *ctx);
 
 /**
+ * @brief Request PC clipboard text for a specific board-side AI action.
+ *
+ * The PC App only returns clipboard text. The selected action is kept in
+ * firmware and attached to the ai_request_t when the OK:<text> response
+ * arrives.
+ *
+ * @param ctx scheduler context
+ * @param action board-side AI action to run after clipboard response
+ */
+void cdc_app_send_clip_action(stSchedCtxTdf *ctx, ai_action_t action);
+
+/**
  * @brief Request PC App to paste one configured VibeCoding prompt slot.
  *
  * The PC App owns long UTF-8 prompt text. Firmware only sends a compact

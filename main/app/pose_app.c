@@ -36,6 +36,19 @@ static const char *TAG = "pose";
 /* 弧度转度数：180 / π ≈ 57.2957795 */
 #define POSE_RAD_TO_DEG  57.2957795f
 
+static volatile bool s_warning_enabled = true;
+
+void pose_app_set_warning_enabled(bool enabled)
+{
+    s_warning_enabled = enabled;
+    ESP_LOGI(TAG, "pose warning %s", enabled ? "enabled" : "disabled");
+}
+
+bool pose_app_is_warning_enabled(void)
+{
+    return s_warning_enabled;
+}
+
 static uint16_t pose_cooldown_ticks(void)
 {
     return (uint16_t)((POSE_WARNING_COOLDOWN_MS + POSE_TASK_PERIOD_MS - 1U) /
@@ -134,7 +147,9 @@ void task_pose(void *pvParameters)
 
             if (buzzer_cooldown > 0) {
                 buzzer_cooldown--;
-            } else if (abnormal && abnormal_streak >= POSE_WARNING_STREAK_COUNT) {
+            } else if (s_warning_enabled &&
+                       abnormal &&
+                       abnormal_streak >= POSE_WARNING_STREAK_COUNT) {
                 buzzer_command_t cmd = buzzer_make_beep(POSE_WARNING_BEEP_MS);
                 (void)buzzer_send_command(ctx->qhBuzzerCommand, &cmd, 0);
                 buzzer_cooldown = pose_cooldown_ticks();
