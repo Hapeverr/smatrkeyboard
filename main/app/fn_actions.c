@@ -264,14 +264,13 @@ static void fn_action_prompt3(stSchedCtxTdf *ctx)
 
 /* ---- AI 翻译动作（Fn+C / Fn+T）---- */
 
-static void fn_action_clipboard_translate(stSchedCtxTdf *ctx)
+static void fn_action_explain_code(stSchedCtxTdf *ctx)
 {
-    /* Fn+C: 剪贴板翻译，忙时忽略重复触发 */
     if (!translate_enter()) {
         return;
     }
-    cdc_app_send_clip(ctx);
-    ESP_LOGI(TAG, "Fn+C: clipboard translate triggered");
+    cdc_app_send_clip_action(ctx, AI_ACTION_EXPLAIN_CODE);
+    ESP_LOGI(TAG, "Fn+C: explain code triggered");
 }
 
 static void fn_action_translate_mode(stSchedCtxTdf *ctx)
@@ -282,6 +281,24 @@ static void fn_action_translate_mode(stSchedCtxTdf *ctx)
     }
     cdc_app_send_clip(ctx);
     ESP_LOGI(TAG, "Fn+T: clipboard translate triggered");
+}
+
+static void fn_action_ai_chat(stSchedCtxTdf *ctx)
+{
+    if (!translate_enter()) {
+        return;
+    }
+    cdc_app_send_clip_action(ctx, AI_ACTION_CHAT);
+    ESP_LOGI(TAG, "Fn+Q: AI chat triggered");
+}
+
+static void fn_action_summarize_text(stSchedCtxTdf *ctx)
+{
+    if (!translate_enter()) {
+        return;
+    }
+    cdc_app_send_clip_action(ctx, AI_ACTION_SUMMARIZE_TEXT);
+    ESP_LOGI(TAG, "Fn+A: summarize text triggered");
 }
 
 /* ========================================================================
@@ -314,8 +331,10 @@ const fn_binding_t fn_bindings[] = {
     {0, 10, {KC_NO, 0}, fn_action_prompt3},  /* Fn+F10 */
 
     /* 翻译动作 */
-    {4, 3,  {KC_NO, 0}, fn_action_clipboard_translate},  /* Fn+C  剪贴板翻译  */
-    {2, 5,  {KC_NO, 0}, fn_action_translate_mode},       /* Fn+T  键盘翻译模式 */
+    {2, 1,  {KC_NO, 0}, fn_action_ai_chat},            /* Fn+Q  AI 对话 */
+    {3, 1,  {KC_NO, 0}, fn_action_summarize_text},     /* Fn+A  总结文本 */
+    {4, 3,  {KC_NO, 0}, fn_action_explain_code},       /* Fn+C  解释代码 */
+    {2, 5,  {KC_NO, 0}, fn_action_translate_mode},     /* Fn+T  翻译 */
 
     /* 加减号：亮度调节 */
     {1, 11, {KC_NO, 0}, fn_action_brightness_down},  /* Fn+-  减暗 */

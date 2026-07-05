@@ -66,7 +66,11 @@ CMD[:payload]\n
 | ESP32→PC | `CLIP` | — | PC reads clipboard |
 | ESP32→PC | `PROMPT:n` | slot `1..3` | PC App pastes configured VibeCoding prompt |
 | ESP32→PC | `STATE:<status>` | short status text, for example `WiFi:OK` | PC App updates status UI |
-| ESP32→PC | `AI:<text>` | translated text, single-line | PC App copies translation to host clipboard |
+| ESP32→PC | `STATE:KEY:<key>` | key name from `smartkb_key_name()` | PC App increments WebUI heatmap count |
+| ESP32→PC | `AI:begin` | start AI result stream | PC App clears pending AI result chunks |
+| ESP32→PC | `AI:chunk:<text>` | one UTF-8-safe result chunk | PC App appends chunk without writing clipboard |
+| ESP32→PC | `AI:end` | end AI result stream | PC App joins chunks and copies full result to clipboard |
+| ESP32→PC | `AI:<text>` | legacy single-line AI result | PC App copies result to host clipboard |
 | ESP32→PC | `AI:err:<reason>` | short error text | PC App logs failure; clipboard is not modified |
 | PC→ESP32 | `OK:<text>` | Clipboard content | → qhAiTranslate |
 | PC→ESP32 | `EMPTY` | — | OLED `CB:emp`; translation busy state cleared |
@@ -76,8 +80,8 @@ CMD[:payload]\n
 | PC→ESP32 | `RGB:bright:0~10` | Brightness level | → qhRgbCommand |
 | PC→ESP32 | `CFG:key:sk-xxx` | API Key | → qhCfgCommand |
 | PC→ESP32 | `CFG:endpoint:https://...` | API endpoint URL | → qhCfgCommand |
-| PC→ESP32 | `CFG:wifi:ssid:<ssid>` | WiFi SSID | → qhCfgCommand, save NVS, auto reboot |
-| PC→ESP32 | `CFG:wifi:pwd:<password>` | WiFi password | → qhCfgCommand, save NVS, auto reboot |
+| PC→ESP32 | `CFG:wifi:ssid:<ssid>` | WiFi SSID | → qhCfgCommand, save NVS, debounced auto reboot |
+| PC→ESP32 | `CFG:wifi:pwd:<password>` | WiFi password | → qhCfgCommand, save NVS, debounced auto reboot |
 | PC→ESP32 | `REBOOT` | — | Firmware replies `BYE`, delays briefly, then calls `esp_restart()` |
 | ESP32→PC | `BYE` | — | PC App may log the reboot acknowledgement |
 | ESP32→PC | `ERR:unknown:CMD` | Unknown command | PC App log |
@@ -104,6 +108,122 @@ actual `cdc_write_string("CLIP\n")`, timestamp update, and timeout tracking on
 the CDC task path. Do not call TinyUSB/CDC write APIs directly from the HID/Fn
 callback path.
 
+### CDC Write Serialization
+
+`cdc_write_string()` must serialize concurrent writers and loop on
+`tud_cdc_write_available()` / `tud_cdc_write_flush()` until the complete string
+is written or a short timeout expires. It must not treat a short
+`tud_cdc_write()` return as a successful protocol send, because partial lines
+can corrupt adjacent `STATE:*` and `AI:*` messages on the PC side.
+
+### Board-Side AI Actions over CLIP
+
+#### 1. Scope / Trigger
+
+Use this contract when adding AI actions that still use selected host text but
+must execute on the ESP32 rather than in the PC App.
+
+#### 2. Signatures
+
+```c
+typedef enum {
+    AI_ACTION_TRANSLATE = 0,
+    AI_ACTION_EXPLAIN_CODE,
+    AI_ACTION_SUMMARIZE_TEXT,
+    AI_ACTION_CHAT,
+} ai_action_t;
+
+void cdc_app_send_clip(stSchedCtxTdf *ctx);
+void cdc_app_send_clip_action(stSchedCtxTdf *ctx, ai_action_t action);
+```
+
+#### 3. Contracts
+
+- `cdc_app_send_clip(ctx)` is the compatibility wrapper for
+  `AI_ACTION_TRANSLATE`.
+- `cdc_app_send_clip_action(ctx, action)` stores the requested board-side AI
+  action in firmware, then asks the PC App for clipboard text with the same
+  `CLIP\n` command. `AI_ACTION_CHAT` uses this same path and keeps its
+  multi-turn history on the ESP32 side.
+- The PC App remains a clipboard bridge: on `CLIP` it returns `OK:<text>`,
+  `EMPTY`, or `ERR:<reason>`. It must not decide the AI action or call the AI
+  service.
+- When `OK:<text>` arrives, `cdc_app.c` enqueues
+  `ai_request_t { action, text, caller }` to `ctx->qhAiTranslate`.
+- `ai_app.c` calls the board-side AI client and returns successful output as
+  `AI:begin`, one or more `AI:chunk:<text>` lines, then `AI:end`. It returns
+  `AI:err:<reason>` on failure.
+- The PC App must copy AI output to the host clipboard only after `AI:end`.
+  Interleaved `STATE:*` lines remain status updates and must not be appended
+  to the pending AI result.
+- `AI_ACTION_SUMMARIZE_TEXT` must summarize the provided text literally. It
+  must not ask clarifying questions or correct suspected typos; unclear input
+  should still produce a compact summary of the available content.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Behavior |
+|---|---|
+| Invalid `ai_action_t` | Fall back to `AI_ACTION_TRANSLATE` |
+| `ctx->qhAiTranslate == NULL` | Drop request, set AI/OLED status error |
+| AI queue full | Drop request, set AI/OLED status error |
+| PC returns `EMPTY` | Do not enqueue AI request; show clipboard-empty status |
+| PC returns `ERR:*` | Do not enqueue AI request; show AI error status |
+
+#### 5. Good / Base / Bad Cases
+
+Good: future shortcut callbacks select action but still leave CDC I/O to
+`task_cdc()`:
+
+```c
+if (translate_enter()) {
+    cdc_app_send_clip_action(ctx, AI_ACTION_EXPLAIN_CODE);
+}
+```
+
+Base: existing translation shortcuts stay compatible:
+
+```c
+cdc_app_send_clip(ctx);  // AI_ACTION_TRANSLATE
+```
+
+Bad: PC App chooses or executes the AI action:
+
+```python
+# Don't do this: AI主体 must stay on the ESP32.
+run_ai_action_on_pc(clipboard_text)
+```
+
+#### 6. Tests Required
+
+- `Fn+T` enqueues `AI_ACTION_TRANSLATE`.
+- `Fn+C` enqueues `AI_ACTION_EXPLAIN_CODE`, `Fn+A` enqueues
+  `AI_ACTION_SUMMARIZE_TEXT`, and `Fn+Q` enqueues `AI_ACTION_CHAT`.
+- AI shortcuts send `CLIP` first and enqueue the selected action only after
+  `OK:<text>`.
+- `EMPTY` and `ERR:*` never enqueue an AI request.
+- PC App still only writes `AI:<result>` to the clipboard and does not call AI.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```c
+cdc_write_string("CLIP\n");  // direct CDC write from Fn callback
+```
+
+Correct:
+
+```c
+cdc_app_send_clip_action(ctx, AI_ACTION_SUMMARIZE_TEXT);
+```
+
+Correct for future chat shortcuts:
+
+```c
+cdc_app_send_clip_action(ctx, AI_ACTION_CHAT);
+```
+
 ### Task / Queue Registration
 
 ```c
@@ -124,9 +244,9 @@ callback path.
 - Keys: `"api_key"`, `"api_endpoint"`, `"wifi_ssid"`, `"wifi_password"`
 - On write success: reply `CFG:ok\n`
 - On write failure: reply `CFG:err:reason\n`
-- On successful `wifi_ssid` or `wifi_password` writes: reply `CFG:ok\n`, wait
-  briefly for the CDC response to transmit, then call `esp_restart()` so the
-  WiFi driver reads the new NVS credentials during boot.
+- On successful `wifi_ssid` or `wifi_password` writes: reply `CFG:ok\n`, then
+  schedule a short debounced `esp_restart()` so back-to-back SSID/password
+  commands both commit before the WiFi driver reads NVS during boot.
 
 ### Port Detection Handshake
 
@@ -162,8 +282,15 @@ Contracts:
 | Unknown command | Reply `ERR:unknown:CMD\n` over CDC |
 | CLIP sent, no response in 3s | OLED "PC:Off"; clip_pending cleared |
 | Fn action requests clipboard translation | `cdc_app_send_clip()` only marks a pending request; no TinyUSB write on the HID task path |
-| PC App receives `AI:<text>` | Copy `<text>` into the host clipboard; do not auto-paste |
+| PC App receives `AI:begin` | Clear previous pending AI chunks and start a new result stream |
+| PC App receives `AI:chunk:<text>` after `AI:begin` | Append `<text>` to the pending AI result |
+| PC App receives `AI:end` after `AI:begin` | Join pending chunks and copy the full result into the host clipboard |
+| PC App receives legacy `AI:<text>` | Copy `<text>` into the host clipboard; do not auto-paste |
 | PC App receives `AI:err:<reason>` | Log/display the failure; do not modify clipboard |
+| AI result exceeds one CDC line | Split into `AI:chunk:<text>` lines, each below the 512-byte CDC line limit and at a UTF-8 character boundary |
+| `STATE:*` arrives during an AI stream | Process it as status only; do not append it to AI chunks |
+| `tud_cdc_write()` writes only part of a string | Continue writing remaining bytes until complete or timeout |
+| Multiple tasks write CDC at the same time | Device layer serializes writes so protocol lines cannot interleave |
 | CDC disconnected (DTR deasserted) | cdc_is_connected() returns false; keep polling |
 | `cdc_app_send_prompt()` slot outside `1..3` | Log warning; do not send a CDC line |
 | PC App receives `PROMPT:n` with invalid slot | Ignore/log paste failure; do not send Enter |
@@ -171,7 +298,8 @@ Contracts:
 | `qhRgbCommand == NULL` | Drop RGB command; do not crash |
 | `qhCfgCommand == NULL` | Drop CFG command; reply error over CDC |
 | NVS write fails | Reply `CFG:err:<reason>\n`; do not retry |
-| WiFi CFG NVS write succeeds | Reply `CFG:ok\n`; short delay; soft reboot |
+| WiFi CFG NVS write succeeds | Reply `CFG:ok\n`; schedule short debounced soft reboot |
+| Back-to-back WiFi SSID/password CFG commands | Both commands are committed before the debounced reboot |
 | API CFG NVS write succeeds | Reply `CFG:ok\n`; do not reboot |
 | PC App sends `PING` | Reply `PONG:SmartKB\n`; do not route to other queues |
 | Candidate serial port is busy or unavailable | PC App skips it and keeps scanning |
@@ -179,6 +307,7 @@ Contracts:
 | Manual PC App serial override is configured | Try it first, but still require `PONG:SmartKB` |
 | PC App sends `REBOOT` | Reply `BYE\n`; short delay; soft reboot |
 | WiFi status changes | Firmware sends `STATE:<status>\n`; PC App stores the payload as-is |
+| Keyboard press reaches stats task | Firmware sends `STATE:KEY:<key>\n`; PC App normalizes the key label and increments heatmap count in memory |
 
 ---
 
@@ -224,11 +353,12 @@ PC App clipboard/paste path.
 - `idf.py build` zero errors
 - All command routes verified (RGB → qhRgbCommand, CFG → qhCfgCommand)
 - CLIP timeout: 1s no response → OLED status update
-- `AI:<text>` from firmware → PC App clipboard becomes `<text>`
+- `AI:begin` + `AI:chunk:*` + `AI:end` from firmware → PC App clipboard becomes the joined chunk text
 - `AI:err:<reason>` from firmware → PC App does not overwrite clipboard
 - Unknown command → `ERR:unknown:XXX` response
 - `PROMPT:1`, `PROMPT:2`, `PROMPT:3` emitted by Fn actions; PC App pastes the
   configured prompt without pressing Enter
+- `STATE:KEY:Spc` from firmware increments the WebUI `Space` heatmap cell
 - File line counts ≤400
 - Device layer (cdc_device.c): zero FreeRTOS API calls
 - Queue slot count matches across config.h / task_table.c / scheduler.c

@@ -80,8 +80,10 @@ ctx->qhWifiDisplay
   `wifi_password` first; if a key is missing, the driver falls back to
   `WIFI_SSID` and `WIFI_PASSWORD` in `main/config.h`.
 - WiFi credential changes sent through the CDC `CFG:wifi:*` commands are
-  persisted by `cfg_app` and then trigger a short delayed `esp_restart()` so
-  `wifi_init()` can consume the new NVS values on the next boot.
+  persisted by `cfg_app` and then trigger a short debounced `esp_restart()` so
+  `wifi_init()` can consume the new NVS values on the next boot. The debounce
+  window must allow back-to-back `CFG:wifi:ssid:*` and `CFG:wifi:pwd:*`
+  commands from the PC App to both commit before reboot.
 - Device layer must not send FreeRTOS queue messages. It exposes state through
   `wifi_get_state()`.
 - App layer must not call ESP-IDF WiFi APIs directly for base connection state.
@@ -110,7 +112,8 @@ ctx->qhWifiDisplay
 | retry count reaches `WIFI_MAX_RETRY` | Set `FAILED`; do not crash or block other tasks |
 | `esp_wifi_connect()` returns error in event handler | Set `FAILED` and log `esp_err_to_name(err)` |
 | NVS WiFi credential key is absent at boot | Use the matching `main/config.h` fallback value |
-| `CFG:wifi:ssid:*` or `CFG:wifi:pwd:*` saves successfully | Reply `CFG:ok`, delay briefly, then soft reboot |
+| `CFG:wifi:ssid:*` or `CFG:wifi:pwd:*` saves successfully | Reply `CFG:ok`, schedule a short debounced soft reboot |
+| Back-to-back `CFG:wifi:ssid:*` + `CFG:wifi:pwd:*` | Commit both NVS keys before the reboot fires |
 | NVS WiFi credential write fails | Reply `CFG:err:*`; do not reboot |
 | `ctx->qhWifiDisplay == NULL` | Drop status update; do not crash |
 | display queue full | Drop status update; producer must not block |
@@ -169,8 +172,8 @@ Hardware check when a board/router is available:
 
 - Set credentials through the PC App or serial CDC commands:
   `CFG:wifi:ssid:<ssid>` and `CFG:wifi:pwd:<password>`.
-- Confirm the device replies `CFG:ok`, reboots automatically, and then reads
-  the NVS credentials on boot.
+- Confirm the device replies `CFG:ok` for each command, reboots automatically
+  after the debounce window, and then reads both NVS credentials on boot.
 - If NVS credentials are absent, set `WIFI_SSID` / `WIFI_PASSWORD` in
   `main/config.h` and flash firmware.
 - Confirm OLED transitions through connecting/retry/online states.

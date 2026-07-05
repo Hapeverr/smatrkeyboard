@@ -199,7 +199,7 @@ button{border:0}
 .section h3{margin:0;font-size:1.12rem}
 .section-note{margin:4px 0 0;color:var(--muted);font-size:.86rem;line-height:1.45}
 .grid{display:grid;gap:16px}
-.overview-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.overview-grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 .two-col{grid-template-columns:repeat(2,minmax(0,1fr))}
 .summary-card,.tool-panel{
   border:1px solid var(--line);
@@ -326,6 +326,218 @@ input[type=range]{width:100%;accent-color:#7f86e8}
   border-color:transparent;
   background:linear-gradient(135deg,#72aaf8,#8d79e6);
 }
+.hero-toggle{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:42px;
+  padding:0 12px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:rgba(255,255,255,.42);
+  color:var(--ink);
+  font-weight:800;
+}
+.health-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.health-item{
+  min-height:122px;
+  padding:16px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:rgba(255,255,255,.32);
+}
+.health-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.health-title{font-weight:900}
+.health-state{margin-top:18px;font-size:1.18rem;font-weight:900}
+.health-note{margin-top:8px;color:var(--muted);font-size:.8rem;line-height:1.45}
+.mini-dot{width:10px;height:10px;border-radius:50%;background:#c6ccd9;box-shadow:0 0 0 5px rgba(132,142,170,.12)}
+.mini-dot.ok{background:var(--green);box-shadow:0 0 0 5px rgba(102,191,145,.15)}
+.mini-dot.warn{background:var(--amber);box-shadow:0 0 0 5px rgba(233,173,88,.15)}
+.mini-dot.err{background:var(--danger);box-shadow:0 0 0 5px rgba(212,111,130,.13)}
+.flow-grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  margin-top:16px;
+}
+.flow-step{
+  min-height:112px;
+  padding:14px;
+  border:1px solid rgba(117,135,180,.22);
+  border-radius:8px;
+  background:rgba(255,255,255,.3);
+}
+.flow-index{
+  width:28px;
+  height:28px;
+  display:grid;
+  place-items:center;
+  border-radius:8px;
+  color:#fff;
+  font-weight:900;
+  background:linear-gradient(135deg,#72aaf8,#8d79e6);
+}
+.flow-title{margin-top:12px;font-weight:900}
+.flow-text{margin-top:6px;color:var(--muted);font-size:.8rem;line-height:1.45}
+.shortcut-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shortcut-card{
+  min-height:118px;
+  padding:16px;
+  border:1px solid rgba(117,135,180,.22);
+  border-radius:8px;
+  background:rgba(255,255,255,.32);
+}
+.shortcut-card h4{margin:0 0 10px;font-size:.96rem}
+.shortcut-card p{margin:0;color:var(--muted);font-size:.82rem;line-height:1.5}
+.log-panel{
+  display:grid;
+  gap:8px;
+  max-height:260px;
+  overflow:auto;
+}
+.log-row{
+  display:grid;
+  grid-template-columns:74px minmax(0,1fr);
+  gap:10px;
+  padding:10px 12px;
+  border-radius:8px;
+  background:rgba(255,255,255,.28);
+  font-size:.84rem;
+}
+.log-time{color:var(--muted);font-weight:800}
+.log-text{font-weight:700;word-break:break-word}
+.wizard-grid,.preset-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wizard-step,.preset-card{
+  min-height:118px;
+  padding:16px;
+  border:1px solid rgba(117,135,180,.22);
+  border-radius:8px;
+  background:rgba(255,255,255,.32);
+}
+.wizard-step.done{border-color:rgba(102,191,145,.4)}
+.wizard-step.warn{border-color:rgba(233,173,88,.38)}
+.wizard-title,.preset-title{font-weight:900}
+.wizard-text,.preset-text{margin-top:8px;color:var(--muted);font-size:.82rem;line-height:1.5}
+.preset-card{cursor:pointer;text-align:left;transition:transform .18s,background .18s}
+.preset-card:hover{transform:translateY(-1px);background:rgba(255,255,255,.48)}
+.preset-swatch{
+  width:100%;
+  height:34px;
+  margin-bottom:12px;
+  border-radius:8px;
+  border:1px solid rgba(117,135,180,.18);
+}
+.toggle-card{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  min-height:76px;
+  padding:14px;
+  border:1px solid rgba(117,135,180,.24);
+  border-radius:8px;
+  background:rgba(255,255,255,.32);
+}
+.toggle-copy strong{display:block;margin-bottom:4px}
+.switch{
+  position:relative;
+  width:58px;
+  height:32px;
+  flex:0 0 auto;
+}
+.switch input{position:absolute;opacity:0}
+.switch span{
+  position:absolute;
+  inset:0;
+  border-radius:999px;
+  background:rgba(132,142,170,.35);
+  cursor:pointer;
+  transition:background .2s;
+}
+.switch span::before{
+  content:"";
+  position:absolute;
+  width:26px;
+  height:26px;
+  left:3px;
+  top:3px;
+  border-radius:50%;
+  background:#fff;
+  box-shadow:0 4px 12px rgba(74,85,118,.22);
+  transition:transform .2s;
+}
+.switch input:checked + span{background:linear-gradient(135deg,#66bf91,#6da7f7)}
+.switch input:checked + span::before{transform:translateX(26px)}
+.pose-meter{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;
+  margin-top:14px;
+}
+.metric{
+  padding:12px;
+  border-radius:8px;
+  background:rgba(255,255,255,.3);
+}
+.metric .label{display:block;color:var(--muted);font-size:.78rem;font-weight:800}
+.metric .value{display:block;margin-top:6px;font-size:1.1rem;font-weight:900}
+.heatmap-toolbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-bottom:14px;
+}
+.heatmap-wrap{
+  overflow:auto;
+  padding-bottom:4px;
+}
+.heatmap-grid{
+  display:grid;
+  grid-template-columns:repeat(17,minmax(28px,1fr));
+  gap:6px;
+  min-width:680px;
+}
+.heat-key{
+  position:relative;
+  display:grid;
+  place-items:center;
+  aspect-ratio:1.05;
+  min-height:30px;
+  border:1px solid rgba(117,135,180,.22);
+  border-radius:6px;
+  color:#42506d;
+  background:rgba(255,255,255,.46);
+  font-size:.68rem;
+  font-weight:900;
+  overflow:hidden;
+}
+.heat-key::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:rgba(109,167,247,var(--heat,.05));
+}
+.heat-key.hot::before{background:rgba(212,111,130,var(--heat,.18))}
+.heat-key span{position:relative;z-index:1}
+.heat-key.blank{visibility:hidden}
+.heat-key.wide{grid-column:span 2;aspect-ratio:auto}
+.heat-key.space{grid-column:span 6;aspect-ratio:auto}
+.legend{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:var(--muted);
+  font-size:.78rem;
+  font-weight:800;
+}
+.legend-bar{
+  width:110px;
+  height:9px;
+  border-radius:999px;
+  background:linear-gradient(90deg,rgba(109,167,247,.12),rgba(233,173,88,.55),rgba(212,111,130,.82));
+}
 .prompt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .kbd{
   display:inline-flex;
@@ -362,6 +574,7 @@ input[type=range]{width:100%;accent-color:#7f86e8}
 .toast.err{border-color:rgba(212,111,130,.45)}
 @media (max-width:1180px){
   .overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .health-grid,.flow-grid,.shortcut-grid,.wizard-grid,.preset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .prompt-grid{grid-template-columns:1fr}
 }
 @media (max-width:900px){
@@ -376,6 +589,7 @@ input[type=range]{width:100%;accent-color:#7f86e8}
   .hero{grid-template-columns:1fr}
   .hero-actions{justify-content:flex-start}
   .two-col{grid-template-columns:1fr}
+  .health-grid,.flow-grid,.shortcut-grid,.wizard-grid,.preset-grid{grid-template-columns:1fr}
 }
 @media (max-width:620px){
   .section,.hero{padding:16px}
@@ -393,7 +607,7 @@ input[type=range]{width:100%;accent-color:#7f86e8}
       <div class="brand-mark">SK</div>
       <div>
         <h1>SmartKB 控制面板</h1>
-        <p>AI 翻译键盘 · 本地配置中心</p>
+        <p>板端 AI 键盘 · 本地配置中心</p>
       </div>
     </div>
     <div class="top-status">
@@ -412,9 +626,10 @@ input[type=range]{width:100%;accent-color:#7f86e8}
     <div class="nav-title">Navigation</div>
     <nav class="nav-list" aria-label="SmartKB sections">
       <a class="nav-link active" href="#overview"><span class="nav-icon">⌂</span>总览</a>
-      <a class="nav-link" href="#wifi"><span class="nav-icon">⌁</span>WiFi</a>
+      <a class="nav-link" href="#pose"><span class="nav-icon">⌬</span>设备</a>
+      <a class="nav-link" href="#wifi"><span class="nav-icon">⌁</span>连接</a>
       <a class="nav-link" href="#ai"><span class="nav-icon">✦</span>AI</a>
-      <a class="nav-link" href="#prompts"><span class="nav-icon">⌘</span>提示词</a>
+      <a class="nav-link" href="#shortcuts"><span class="nav-icon">⌗</span>快捷键</a>
       <a class="nav-link" href="#lighting"><span class="nav-icon">◐</span>灯光</a>
       <a class="nav-link" href="#system"><span class="nav-icon">⏻</span>系统</a>
     </nav>
@@ -425,9 +640,16 @@ input[type=range]{width:100%;accent-color:#7f86e8}
     <section class="hero">
       <div>
         <h2>欢迎回来</h2>
-        <p>这里集中管理键盘连接、联网、AI 翻译、VibeCoding 提示词和 RGB 灯光。</p>
+        <p>这里集中管理键盘连接、联网、板端 AI、VibeCoding 提示词和 RGB 灯光。</p>
       </div>
       <div class="hero-actions">
+        <label class="hero-toggle" title="未连接设备时用于展示页面动态效果">
+          <span>演示模式</span>
+          <span class="switch">
+            <input type="checkbox" id="demo-master" onchange="setDemoMode(this.checked)">
+            <span></span>
+          </span>
+        </label>
         <a class="btn secondary" href="#prompts">编辑提示词</a>
         <a class="btn" href="#lighting">调整灯光</a>
       </div>
@@ -457,6 +679,11 @@ input[type=range]{width:100%;accent-color:#7f86e8}
           <div class="summary-meta" id="overview-effect">solid · 10/10</div>
         </div>
         <div class="summary-card">
+          <div class="summary-label">姿态提醒</div>
+          <div class="summary-value" id="overview-pose">开启</div>
+          <div class="summary-meta" id="overview-pose-meta">倾斜蜂鸣提醒</div>
+        </div>
+        <div class="summary-card">
           <div class="summary-label">快捷提示词</div>
           <div class="summary-value">3 个槽位</div>
           <div class="summary-meta">Fn+9 / Fn+0 / Fn+F10</div>
@@ -464,11 +691,119 @@ input[type=range]{width:100%;accent-color:#7f86e8}
       </div>
     </section>
 
+    <section class="section" id="health">
+      <div class="section-head">
+        <div>
+          <h3>设备健康</h3>
+          <p class="section-note">快速检查连接、联网、AI 配置和本地功能是否就绪。</p>
+        </div>
+      </div>
+      <div class="grid health-grid">
+        <div class="health-item">
+          <div class="health-head"><span class="health-title">ESP32</span><span class="mini-dot err" id="health-esp-dot"></span></div>
+          <div class="health-state" id="health-esp">未连接</div>
+          <div class="health-note" id="health-esp-note">等待 USB CDC 握手</div>
+        </div>
+        <div class="health-item">
+          <div class="health-head"><span class="health-title">WiFi</span><span class="mini-dot warn" id="health-wifi-dot"></span></div>
+          <div class="health-state" id="health-wifi">--</div>
+          <div class="health-note">来自固件 STATE 状态回报</div>
+        </div>
+        <div class="health-item">
+          <div class="health-head"><span class="health-title">板端 AI</span><span class="mini-dot warn" id="health-ai-dot"></span></div>
+          <div class="health-state" id="health-ai">待配置</div>
+          <div class="health-note" id="health-ai-note">检查 API Key 和端点</div>
+        </div>
+        <div class="health-item">
+          <div class="health-head"><span class="health-title">姿态提醒</span><span class="mini-dot ok" id="health-pose-dot"></span></div>
+          <div class="health-state" id="health-pose">开启</div>
+          <div class="health-note">倾斜超限时触发蜂鸣提醒</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="pose">
+      <div class="section-head">
+        <div>
+          <h3>姿态检测</h3>
+          <p class="section-note">控制 MPU6050 倾斜蜂鸣提醒，姿态数据仍会保留给键盘本地显示。</p>
+        </div>
+      </div>
+      <div class="grid two-col">
+        <div class="tool-panel">
+          <div class="toggle-card">
+            <div class="toggle-copy">
+              <strong>倾斜蜂鸣提醒</strong>
+              <span class="hint">关闭后不再因姿态异常触发蜂鸣器，传感器任务继续运行。</span>
+            </div>
+            <label class="switch" title="姿态提醒开关">
+              <input type="checkbox" id="pose-enabled" checked onchange="setPoseEnabled(this.checked)">
+              <span></span>
+            </label>
+          </div>
+          <div class="pose-meter">
+            <div class="metric"><span class="label">提醒状态</span><span class="value" id="pose-state">开启</span></div>
+            <div class="metric"><span class="label">阈值</span><span class="value">15°</span></div>
+            <div class="metric"><span class="label">冷却</span><span class="value">5s</span></div>
+          </div>
+        </div>
+        <div class="tool-panel">
+          <div class="status-list">
+            <div class="status-row">
+              <span class="label">控制通道</span>
+              <span class="value">WebUI → PC App → CDC</span>
+            </div>
+            <div class="status-row">
+              <span class="label">固件反馈</span>
+              <span class="value" id="pose-fw-status">等待同步</span>
+            </div>
+          </div>
+          <p class="hint">关闭后，键盘仍会采集姿态数据，但不会在倾斜超限时触发蜂鸣提醒。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="heatmap">
+      <div class="section-head">
+        <div>
+          <h3>键盘热力图</h3>
+          <p class="section-note">显示键盘按键活跃度；未连接设备时保持静止。</p>
+        </div>
+      </div>
+      <div class="tool-panel">
+        <div class="heatmap-toolbar">
+          <div class="legend"><span>低</span><span class="legend-bar"></span><span>高</span></div>
+          <div class="stack-actions">
+            <button class="btn secondary" onclick="toggleHeatmapDemo()" id="heatmap-demo-btn">演示模式</button>
+            <button class="btn secondary" onclick="resetHeatmap()">重置热力</button>
+          </div>
+        </div>
+        <div class="heatmap-wrap">
+          <div class="heatmap-grid" id="heatmap-grid"></div>
+        </div>
+        <p class="hint" id="heatmap-hint">等待键盘按键数据。未连接设备时可手动开启演示模式查看效果。</p>
+      </div>
+    </section>
+
     <section class="section" id="wifi">
       <div class="section-head">
         <div>
-          <h3>WiFi 配置</h3>
-          <p class="section-note">保存后键盘会重启并加载新的联网参数。</p>
+          <h3>连接与 WiFi</h3>
+          <p class="section-note">确认键盘连接状态，并配置联网参数。</p>
+        </div>
+      </div>
+      <div class="grid wizard-grid" style="margin-bottom:16px">
+        <div class="wizard-step" id="wizard-usb">
+          <div class="wizard-title">1. 插入键盘</div>
+          <div class="wizard-text">使用数据线连接 ESP32-S3，等待 USB CDC 端口出现。</div>
+        </div>
+        <div class="wizard-step" id="wizard-handshake">
+          <div class="wizard-title">2. 识别设备</div>
+          <div class="wizard-text">PC App 通过 PING/PONG 握手确认这是 SmartKB。</div>
+        </div>
+        <div class="wizard-step" id="wizard-wifi">
+          <div class="wizard-title">3. 配置联网</div>
+          <div class="wizard-text">保存 SSID / 密码后键盘会重启并重新连接 WiFi。</div>
         </div>
       </div>
       <div class="grid two-col">
@@ -501,8 +836,8 @@ input[type=range]{width:100%;accent-color:#7f86e8}
     <section class="section" id="ai">
       <div class="section-head">
         <div>
-          <h3>AI 配置</h3>
-          <p class="section-note">用于剪贴板翻译和键盘翻译模式。</p>
+          <h3>板端 AI</h3>
+          <p class="section-note">ESP32 负责调用 AI 接口，PC App 只提供剪贴板输入和输出。</p>
         </div>
       </div>
       <div class="tool-panel">
@@ -526,6 +861,81 @@ input[type=range]{width:100%;accent-color:#7f86e8}
             <span class="label">端点</span>
             <span class="value" id="ai-endpoint-status">--</span>
           </div>
+        </div>
+        <div class="grid shortcut-grid" style="margin-top:14px">
+          <div class="shortcut-card">
+            <h4>翻译文本</h4>
+            <p>当前由 Fn+T 触发，板端自动判断中英文方向，结果回写剪贴板。</p>
+          </div>
+          <div class="shortcut-card">
+            <h4>解释代码</h4>
+            <p>当前由 Fn+C 触发，适合解释剪贴板中的代码片段，结果回写剪贴板。</p>
+          </div>
+          <div class="shortcut-card">
+            <h4>总结文本</h4>
+            <p>当前由 Fn+A 触发，适合把长段内容整理成简短要点并回写剪贴板。</p>
+          </div>
+          <div class="shortcut-card">
+            <h4>AI 对话</h4>
+            <p>当前由 Fn+Q 触发，读取剪贴板作为新一轮问题，并保留多轮上下文。</p>
+          </div>
+        </div>
+        <div class="flow-grid">
+          <div class="flow-step">
+            <div class="flow-index">1</div>
+            <div class="flow-title">选中文本</div>
+            <div class="flow-text">在任意应用中选中要处理的内容。</div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-index">2</div>
+            <div class="flow-title">按下 AI 快捷键</div>
+            <div class="flow-text">键盘通过 CDC 请求 PC 剪贴板内容。</div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-index">3</div>
+            <div class="flow-title">板端 AI 执行</div>
+            <div class="flow-text">ESP32 按动作类型构造提示词并调用 AI 接口。</div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-index">4</div>
+            <div class="flow-title">回到剪贴板</div>
+            <div class="flow-text">结果返回 PC App，并写回系统剪贴板。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="shortcuts">
+      <div class="section-head">
+        <div>
+          <h3>Fn 快捷键地图</h3>
+          <p class="section-note">把键盘本地能力和 PC App 能力集中展示，方便演示时说明。</p>
+        </div>
+      </div>
+      <div class="grid shortcut-grid">
+        <div class="shortcut-card">
+          <h4><span class="kbd">Fn+T</span></h4>
+          <p>翻译剪贴板文本，板端自动判断中英文方向，结果返回 PC 剪贴板。</p>
+        </div>
+        <div class="shortcut-card">
+          <h4><span class="kbd">Fn+C</span> <span class="kbd">Fn+A</span> <span class="kbd">Fn+Q</span></h4>
+          <p>分别执行解释代码、总结文本和 AI 对话，全部通过剪贴板输入输出。</p>
+        </div>
+        <div class="shortcut-card">
+          <h4><span class="kbd">Fn+9</span> <span class="kbd">Fn+0</span> <span class="kbd">Fn+F10</span></h4>
+          <p>粘贴三个 VibeCoding 提示词槽位，长文本由 PC App 管理。</p>
+        </div>
+        <div class="shortcut-card">
+          <h4><span class="kbd">Fn+4</span></h4>
+          <p>切换 RGB 颜色；WebUI 与键盘本地灯光控制共享状态。</p>
+        </div>
+        <div class="shortcut-card">
+          <h4><span class="kbd">Fn+=</span></h4>
+          <p>调高 RGB 灯光亮度，适合演示或明亮环境。</p>
+        </div>
+        <div class="shortcut-card">
+          <h4><span class="kbd">Fn+-</span></h4>
+          <p>降低 RGB 灯光亮度，适合夜间或低干扰使用。</p>
         </div>
       </div>
     </section>
@@ -567,6 +977,18 @@ input[type=range]{width:100%;accent-color:#7f86e8}
           <p class="section-note">调整颜色、效果和亮度。</p>
         </div>
       </div>
+      <div class="grid preset-grid" style="margin-bottom:16px">
+        <button class="preset-card" onclick="applyRgbPreset('focus')">
+          <div class="preset-swatch" style="background:linear-gradient(90deg,#4a90e2,#78c7ff)"></div>
+          <div class="preset-title">专注模式</div>
+          <div class="preset-text">低亮蓝色常亮，适合长时间编码。</div>
+        </button>
+        <button class="preset-card" onclick="applyRgbPreset('night')">
+          <div class="preset-swatch" style="background:linear-gradient(90deg,#e9ad58,#ffd39a)"></div>
+          <div class="preset-title">夜间模式</div>
+          <div class="preset-text">低亮暖色，降低视觉干扰。</div>
+        </button>
+      </div>
       <div class="grid two-col">
         <div class="tool-panel">
           <div class="color-preview" id="color-preview"></div>
@@ -593,6 +1015,17 @@ input[type=range]{width:100%;accent-color:#7f86e8}
       </div>
     </section>
 
+    <section class="section" id="events">
+      <div class="section-head">
+        <div>
+          <h3>事件日志</h3>
+          <p class="section-note">记录本次 WebUI 会话中的关键操作和设备状态变化。</p>
+        </div>
+        <button class="btn secondary" onclick="clearEventLog()">清空日志</button>
+      </div>
+      <div class="log-panel" id="event-log"></div>
+    </section>
+
     <section class="section" id="system">
       <div class="section-head">
         <div>
@@ -613,6 +1046,20 @@ input[type=range]{width:100%;accent-color:#7f86e8}
 <script>
 let currentEffect = 'solid';
 let _stateRestored = false;  /* 首次轮询成功后才恢复控件状态 */
+let heatmapDemo = false;
+let heatmapCounts = {};
+let lastConnectionState = null;
+
+const heatmapRows = [
+  ['Esc','','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','','',''],
+  ['`','1','2','3','4','5','6','7','8','9','0','-','=','Bksp','','',''],
+  ['Tab','Q','W','E','R','T','Y','U','I','O','P','[',']','\\','','',''],
+  ['Caps','A','S','D','F','G','H','J','K','L',';',"'",{id:'Enter',label:'Enter',className:'wide'},'','',''],
+  ['LShift','Z','X','C','V','B','N','M',',','.','/',{id:'RShift',label:'RShift',className:'wide'},'','','Up',''],
+  ['LCtrl',{id:'LGUI',label:'Win'},'LAlt',{id:'Space',label:'Space',className:'space'},
+   'RAlt',{id:'RGUI',label:'Win'},'Fn','RCtrl','','Left','Down','Right']
+];
+const demoKeyPool = ['A','S','D','F','J','K','L','Space','W','E','R','I','O','P','Fn','F1','F5','F10','Left','Down','Right','LShift','RCtrl','LGUI','RGUI'];
 
 async function api(method,path,body){
   try{
@@ -632,6 +1079,57 @@ function toast(msg,ok){
   setTimeout(()=>t.className='toast',2200);
 }
 
+function nowTime(){
+  return new Date().toLocaleTimeString('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+function addEventLog(text){
+  const panel=document.getElementById('event-log');
+  if(!panel)return;
+  const row=document.createElement('div');
+  row.className='log-row';
+  row.innerHTML=`<span class="log-time">${nowTime()}</span><span class="log-text"></span>`;
+  row.querySelector('.log-text').textContent=text;
+  panel.prepend(row);
+  while(panel.children.length>24){
+    panel.removeChild(panel.lastElementChild);
+  }
+}
+
+function clearEventLog(){
+  const panel=document.getElementById('event-log');
+  if(panel)panel.innerHTML='';
+  addEventLog('事件日志已清空');
+}
+
+function setDot(id,state){
+  const dot=document.getElementById(id);
+  if(dot)dot.className='mini-dot '+state;
+}
+
+function updateHealthUi(connected,wifi){
+  const wifiText=wifi||'--';
+  document.getElementById('health-esp').textContent=connected?'已连接':'未连接';
+  document.getElementById('health-esp-note').textContent=connected?'USB CDC 通道正常':'等待 USB CDC 握手';
+  setDot('health-esp-dot',connected?'ok':'err');
+  document.getElementById('health-wifi').textContent=wifiText;
+  setDot('health-wifi-dot',wifiText.includes('OK')?'ok':(wifiText==='--'?'warn':'err'));
+  updateConnectionWizard(connected,wifiText);
+}
+
+function setWizardState(id,state){
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.classList.remove('done','warn');
+  if(state)el.classList.add(state);
+}
+
+function updateConnectionWizard(connected,wifiText){
+  setWizardState('wizard-usb',connected?'done':'warn');
+  setWizardState('wizard-handshake',connected?'done':'warn');
+  setWizardState('wizard-wifi',wifiText.includes('OK')?'done':'warn');
+}
+
 function updateConnectionUi(connected,port,wifi){
   const dots=[document.getElementById('esp-dot'),document.getElementById('esp-dot-top')];
   dots.forEach(dot=>{
@@ -646,6 +1144,11 @@ function updateConnectionUi(connected,port,wifi){
   document.getElementById('wifi-status').textContent=wifi||'--';
   document.getElementById('wifi-status-top').textContent=wifi||'--';
   document.getElementById('overview-wifi').textContent=wifi||'--';
+  updateHealthUi(connected,wifi||'--');
+  if(lastConnectionState!==connected){
+    addEventLog(connected?`ESP32 已连接${port?'：'+port:''}`:'ESP32 未连接');
+    lastConnectionState=connected;
+  }
 }
 
 /* ── 从 /api/status 恢复 RGB 控件 ── */
@@ -698,6 +1201,124 @@ function restoreAiState(ai){
     epEl.textContent=ai.endpoint_configured?(ai.endpoint_preview||'已配置'):'未配置';
     epEl.style.color=ai.endpoint_configured?'var(--green)':'var(--danger)';
   }
+  const aiReady=!!(ai.key_configured&&ai.endpoint_configured);
+  document.getElementById('health-ai').textContent=aiReady?'已就绪':(ai.key_configured||ai.endpoint_configured?'部分配置':'待配置');
+  document.getElementById('health-ai-note').textContent=aiReady?'板端 AI 可用':'检查 API Key 和端点';
+  setDot('health-ai-dot',aiReady?'ok':(ai.key_configured||ai.endpoint_configured?'warn':'err'));
+}
+
+function restorePoseState(pose){
+  if(!pose)return;
+  const enabled=pose.enabled!==false;
+  const toggle=document.getElementById('pose-enabled');
+  if(toggle)toggle.checked=enabled;
+  document.getElementById('overview-pose').textContent=enabled?'开启':'关闭';
+  document.getElementById('overview-pose-meta').textContent=enabled?'倾斜蜂鸣提醒':'仅保留姿态采样';
+  document.getElementById('pose-state').textContent=enabled?'开启':'关闭';
+  const fwStatus=pose.last_status||'ready';
+  document.getElementById('pose-fw-status').textContent=fwStatus;
+  document.getElementById('health-pose').textContent=enabled?'开启':'关闭';
+  setDot('health-pose-dot',enabled?'ok':'warn');
+}
+
+function restoreHeatmapState(heatmap){
+  if(!heatmap)return;
+  if(heatmap.counts && typeof heatmap.counts==='object'){
+    heatmapCounts={...heatmapCounts,...heatmap.counts};
+  }
+  updateHeatmapDemoButton();
+  renderHeatmap();
+}
+
+function heatValue(key){
+  return Number(heatmapCounts[key]||0);
+}
+
+function heatKeyId(item){
+  return typeof item==='string' ? item : (item.id||'');
+}
+
+function heatKeyLabel(item){
+  return typeof item==='string' ? item : (item.label||item.id||'');
+}
+
+function heatKeyClass(item){
+  return typeof item==='string' ? '' : (item.className||'');
+}
+
+function renderHeatmap(){
+  const grid=document.getElementById('heatmap-grid');
+  if(!grid)return;
+  const max=Math.max(1,...Object.values(heatmapCounts).map(v=>Number(v)||0));
+  grid.innerHTML='';
+  heatmapRows.flat().forEach(item=>{
+    const key=heatKeyId(item);
+    const labelText=heatKeyLabel(item);
+    const extraClass=heatKeyClass(item);
+    const cell=document.createElement('div');
+    cell.className='heat-key'+(extraClass?' '+extraClass:'')+(key?'':' blank')+(heatValue(key)>max*.55?' hot':'');
+    const intensity=Math.min(.86,.08+heatValue(key)/max*.78);
+    cell.style.setProperty('--heat',intensity.toFixed(2));
+    cell.title=key?`${labelText}: ${heatValue(key)}`:'';
+    const label=document.createElement('span');
+    label.textContent=labelText;
+    cell.appendChild(label);
+    grid.appendChild(cell);
+  });
+}
+
+function updateHeatmapDemoButton(){
+  const btn=document.getElementById('heatmap-demo-btn');
+  if(btn)btn.textContent=heatmapDemo?'关闭演示':'演示模式';
+  const master=document.getElementById('demo-master');
+  if(master)master.checked=heatmapDemo;
+  const hint=document.getElementById('heatmap-hint');
+  if(hint){
+    hint.textContent=heatmapDemo
+      ? '演示模式已开启，热力图会自动模拟按键活跃度。'
+      : '等待键盘按键数据。未连接设备时可手动开启演示模式查看效果。';
+  }
+}
+
+function setDemoMode(enabled){
+  heatmapDemo=enabled;
+  updateHeatmapDemoButton();
+  addEventLog(enabled?'演示模式已开启':'演示模式已关闭');
+}
+
+function tickHeatmapDemo(){
+  if(!heatmapDemo)return;
+  const bursts=2+Math.floor(Math.random()*3);
+  for(let i=0;i<bursts;i++){
+    const key=demoKeyPool[Math.floor(Math.random()*demoKeyPool.length)];
+    heatmapCounts[key]=(heatmapCounts[key]||0)+1;
+  }
+  renderHeatmap();
+}
+
+function toggleHeatmapDemo(){
+  setDemoMode(!heatmapDemo);
+}
+
+async function resetHeatmap(){
+  heatmapCounts={};
+  renderHeatmap();
+  const res=await api('POST','/api/heatmap/reset');
+  toast(res.ok?'热力图已重置':'重置失败',res.ok);
+  addEventLog(res.ok?'热力图已重置':'热力图重置失败');
+}
+
+async function setPoseEnabled(enabled){
+  restorePoseState({enabled,last_status:enabled?'sending on':'sending off'});
+  const res=await api('POST','/api/pose',{enabled});
+  if(res.ok){
+    restorePoseState(res.pose||{enabled,last_status:enabled?'enabled':'disabled'});
+    toast(enabled?'姿态提醒已开启':'姿态提醒已关闭',true);
+    addEventLog(enabled?'姿态提醒已开启':'姿态提醒已关闭');
+  }else{
+    toast('姿态提醒设置失败',false);
+    addEventLog('姿态提醒设置失败');
+  }
 }
 
 function updateOverviewRgb(){
@@ -710,17 +1331,18 @@ function updateOverviewRgb(){
 }
 
 async function saveWifi(){
-  const ssid=document.getElementById('wifi-ssid').value.trim();
-  const pwd=document.getElementById('wifi-pwd').value.trim();
+  const ssid=document.getElementById('wifi-ssid').value;
+  const pwd=document.getElementById('wifi-pwd').value;
   if(!ssid&&!pwd)return toast('请填写 SSID 或密码',false);
   let ok=true;
   if(ssid){const r=await api('POST','/api/wifi',{type:'ssid',value:ssid});ok=ok&&r.ok}
   if(pwd){const r=await api('POST','/api/wifi',{type:'pwd',value:pwd});ok=ok&&r.ok}
   if(ok){
     toast('WiFi 已保存，正在重启键盘...',true);
-    setTimeout(async()=>{await api('POST','/api/reboot');},1000);
+    addEventLog('WiFi 配置已发送，准备重启键盘');
   }else{
     toast('发送失败，请检查连接',false);
+    addEventLog('WiFi 配置发送失败');
   }
 }
 
@@ -743,10 +1365,12 @@ async function saveConfig(){
   }
   if(ok){
     toast('配置已发送到键盘',true);
+    addEventLog('AI 配置已发送到键盘');
     /* 保存成功后立即刷新状态展示 */
     setTimeout(pollStatus,500);
   }else{
     toast(error||'发送失败，请检查连接',false);
+    addEventLog('AI 配置发送失败');
   }
 }
 
@@ -767,6 +1391,7 @@ async function savePrompts(){
   ];
   const r=await api('POST','/api/prompts',{prompts});
   toast(r.ok?'提示词已保存':'提示词保存失败',r.ok);
+  addEventLog(r.ok?'VibeCoding 提示词已保存':'提示词保存失败');
 }
 
 function updateColor(){
@@ -786,6 +1411,7 @@ async function sendColor(){
   const b=+document.getElementById('cb').value;
   const res=await api('POST','/api/rgb',{r,g,b});
   toast(res.ok?'颜色已发送':'发送失败',res.ok);
+  addEventLog(res.ok?`RGB 颜色已发送：${r},${g},${b}`:'RGB 颜色发送失败');
 }
 
 async function setEffect(e,btn){
@@ -795,6 +1421,7 @@ async function setEffect(e,btn){
   updateOverviewRgb();
   const res=await api('POST','/api/rgb/effect',{effect:e});
   toast(res.ok?`效果: ${e}`:'发送失败',res.ok);
+  addEventLog(res.ok?`RGB 效果已切换：${e}`:'RGB 效果发送失败');
 }
 
 function updateBrightnessLabel(){
@@ -806,6 +1433,32 @@ async function sendBrightness(){
   const v=+document.getElementById('brightness').value;
   const res=await api('POST','/api/rgb/brightness',{value:v});
   toast(res.ok?`亮度: ${v}/10`:'发送失败',res.ok);
+  addEventLog(res.ok?`RGB 亮度已发送：${v}/10`:'RGB 亮度发送失败');
+}
+
+async function applyRgbPreset(name){
+  const presets={
+    focus:{r:60,g:150,b:255,effect:'solid',brightness:2,label:'专注模式'},
+    night:{r:255,g:150,b:70,effect:'solid',brightness:1,label:'夜间模式'}
+  };
+  const preset=presets[name];
+  if(!preset)return;
+  document.getElementById('cr').value=preset.r;
+  document.getElementById('cg').value=preset.g;
+  document.getElementById('cb').value=preset.b;
+  document.getElementById('brightness').value=preset.brightness;
+  updateColor();
+  updateBrightnessLabel();
+  currentEffect=preset.effect;
+  document.querySelectorAll('.effect-btn').forEach(btn=>{
+    btn.classList.toggle('active',btn.textContent.trim()===effectName(preset.effect));
+  });
+  const colorRes=await api('POST','/api/rgb',{r:preset.r,g:preset.g,b:preset.b});
+  const effectRes=await api('POST','/api/rgb/effect',{effect:preset.effect});
+  const brightRes=await api('POST','/api/rgb/brightness',{value:preset.brightness});
+  const ok=colorRes.ok&&effectRes.ok&&brightRes.ok;
+  toast(ok?`${preset.label} 已应用`:'预设发送失败',ok);
+  addEventLog(ok?`RGB 预设已应用：${preset.label}`:'RGB 预设发送失败');
 }
 
 async function pollStatus(){
@@ -817,12 +1470,20 @@ async function pollStatus(){
     restoreRgbState(r.rgb);
     restoreWifiState(r.wifi_ssid);
     restoreAiState(r.ai);
+    restorePoseState(r.pose);
+    restoreHeatmapState(r.heatmap);
     _stateRestored = true;
   }
 
   /* AI 状态每次轮询都更新（用户不在 AI 区编辑文本，安全） */
   if(r.ai){
     restoreAiState(r.ai);
+  }
+  if(r.pose){
+    restorePoseState(r.pose);
+  }
+  if(r.heatmap && r.heatmap.counts){
+    restoreHeatmapState(r.heatmap);
   }
 }
 
@@ -846,7 +1507,11 @@ function bindNavigation(){
 bindNavigation();
 updateColor();
 updateBrightnessLabel();
+renderHeatmap();
+updateHeatmapDemoButton();
+addEventLog('WebUI 已启动');
 setInterval(pollStatus,2000);
+setInterval(tickHeatmapDemo,900);
 pollStatus();
 loadPrompts();
 </script>

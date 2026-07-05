@@ -10,14 +10,38 @@
 
 #include "cdc_device.h"
 #include "esp_log.h"
+#include "esp_rom_sys.h"
 #include "tusb.h"
 #include "esp_timer.h"
+#include <inttypes.h>
+#include <stdatomic.h>
 #include <string.h>
 
 static const char *TAG = "cdc";
 
+#define CDC_WRITE_TIMEOUT_US   200000
+#define CDC_WRITE_WAIT_US        1000
+
 /* CLIP 时间戳 — 由 cdc_notify_clip_sent() 写入，cdc_clip_elapsed_ms() 读取 */
 static int64_t s_clip_sent_us = 0;
+static atomic_flag s_write_lock = ATOMIC_FLAG_INIT;
+
+static bool cdc_write_lock_acquire(void)
+{
+    int64_t deadline = esp_timer_get_time() + CDC_WRITE_TIMEOUT_US;
+    while (atomic_flag_test_and_set_explicit(&s_write_lock, memory_order_acquire)) {
+        if (esp_timer_get_time() >= deadline) {
+            return false;
+        }
+        esp_rom_delay_us(CDC_WRITE_WAIT_US);
+    }
+    return true;
+}
+
+static void cdc_write_lock_release(void)
+{
+    atomic_flag_clear_explicit(&s_write_lock, memory_order_release);
+}
 
 void cdc_init(void)
 {
@@ -55,12 +79,46 @@ void cdc_write_string(const char *str)
     }
 
     size_t len = strlen(str);
-    uint32_t written = tud_cdc_write(str, len);
-    (void)tud_cdc_write_flush();
-
-    if (written < len) {
-        ESP_LOGW(TAG, "CDC write truncated: %" PRIu32 "/%zu", written, len);
+    if (!cdc_write_lock_acquire()) {
+        ESP_LOGW(TAG, "CDC write busy, dropping %zu bytes", len);
+        return;
     }
+
+    size_t total_written = 0;
+    int64_t deadline = esp_timer_get_time() + CDC_WRITE_TIMEOUT_US;
+
+    while (total_written < len && tud_cdc_connected()) {
+        uint32_t available = tud_cdc_write_available();
+        if (available == 0) {
+            (void)tud_cdc_write_flush();
+            if (esp_timer_get_time() >= deadline) {
+                break;
+            }
+            esp_rom_delay_us(CDC_WRITE_WAIT_US);
+            continue;
+        }
+
+        size_t remaining = len - total_written;
+        uint32_t to_write = (remaining < available) ? (uint32_t)remaining : available;
+        uint32_t written = tud_cdc_write(str + total_written, to_write);
+        (void)tud_cdc_write_flush();
+        if (written == 0) {
+            if (esp_timer_get_time() >= deadline) {
+                break;
+            }
+            esp_rom_delay_us(CDC_WRITE_WAIT_US);
+            continue;
+        }
+
+        total_written += written;
+        deadline = esp_timer_get_time() + CDC_WRITE_TIMEOUT_US;
+    }
+
+    if (total_written < len) {
+        ESP_LOGW(TAG, "CDC write incomplete: %zu/%zu", total_written, len);
+    }
+
+    cdc_write_lock_release();
 }
 
 bool cdc_is_connected(void)

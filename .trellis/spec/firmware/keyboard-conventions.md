@@ -1,4 +1,4 @@
-# Keyboard Local Experience Conventions
+﻿# Keyboard Local Experience Conventions
 
 > SmartKB keyboard-layer contracts for Fn actions, local stats, OLED keyboard
 > status, and event fan-out.
@@ -62,8 +62,8 @@ ctx->qhKeyboardHid;
 ctx->qhKeyboardStats;
 ctx->qhKeyboardDisplay;
 ctx->qhRgbCommand;
-ctx->qhAiTranslate;       // ai_request_t — translation requests
-ctx->qhCfgCommand;        // cfg_command_t — NVS config writes
+ctx->qhAiTranslate;       // ai_request_t 鈥?translation requests
+ctx->qhCfgCommand;        // cfg_command_t 鈥?NVS config writes
 ```
 
 ---
@@ -92,6 +92,9 @@ ctx->qhCfgCommand;        // cfg_command_t — NVS config writes
   should only temporarily override lines when posture is abnormal.
 - Display strings should fit the 8-character portrait OLED line budget.
 - Stats record press events only; release events do not increment counts.
+- Stats task sends `STATE:KEY:<key>` over CDC for pressed keys so the PC App can
+  update the WebUI heatmap. Skip empty/unmapped `"--"` keys and keep NVS
+  persistence coarse-grained.
 - NVS persistence should be coarse-grained, not on every key press.
 
 ---
@@ -140,6 +143,13 @@ led_strip_set_pixel(strip, 0, 0, 0, 255);
 Bad: a stats path writes NVS on every key press. This adds latency and flash
 wear to a high-frequency path.
 
+Good: stats can report a compact key event to the PC App without blocking the
+keyboard scan path:
+
+```c
+cdc_write_string("STATE:KEY:Spc\n");
+```
+
 ---
 
 ## 6. Tests Required
@@ -150,6 +160,8 @@ wear to a high-frequency path.
   not starve the task watchdog.
 - Search for `led_strip_`; usage outside `components/rgb/` is forbidden.
 - Verify keyboard queue fan-out uses zero wait ticks.
+- Verify `STATE:KEY:<key>` reaches the PC App heatmap without writing the config
+  file on every key press.
 - Verify display status strings remain at or under the 8-character OLED line
   budget after formatting/truncation.
 - Verify Fn action bindings either emit a HID key or run a local action, not an
@@ -168,7 +180,7 @@ wear to a high-frequency path.
 ### Fn Action Bindings
 
 ```c
-// fn_actions.c — callback table
+// fn_actions.c 鈥?callback table
 {1, 9,  {KC_NO, 0}, fn_action_prompt1},  // Fn+9  -> PROMPT:1
 {1, 10, {KC_NO, 0}, fn_action_prompt2},  // Fn+0  -> PROMPT:2
 {0, 10, {KC_NO, 0}, fn_action_prompt3},  // Fn+F10 -> PROMPT:3
@@ -184,34 +196,43 @@ wear to a high-frequency path.
 
 ---
 
-## 9. Translation Mode (Fn+T / Fn+C)
+## 9. Clipboard AI Shortcuts (Fn+T / Fn+C / Fn+A / Fn+Q)
 
-> Trigger: Fn+T 进入键盘翻译模式，Fn+C 一键剪贴板翻译。
+> Trigger: Fn+T translates clipboard text, Fn+C explains clipboard code,
+> Fn+A summarizes clipboard text, and Fn+Q starts clipboard AI chat.
 
 ### Fn Action Bindings
 
 ```c
-// fn_actions.c — 回调表
-{KC_FN, KC_T, fn_action_translate_mode},     // 进入/退出翻译模式
-{KC_FN, KC_C, fn_action_clipboard_translate}, // 一键剪贴板翻译
+// fn_actions.c callback table
+{KC_FN, KC_T, fn_action_translate_mode},  // clipboard translate
+{KC_FN, KC_C, fn_action_explain_code},    // clipboard code explain
+{KC_FN, KC_A, fn_action_summarize_text},  // clipboard text summary
+{KC_FN, KC_Q, fn_action_ai_chat},         // clipboard AI chat
 ```
 
-### Clipboard Translation State
+### Clipboard AI State
 
 ```
-IDLE →[Fn+T/Fn+C]→ AI:run → ai_translate() → AI:ok / AI:err → IDLE
-        ↑ busy trigger ignored while AI:run
+IDLE -> [Fn+T/Fn+C/Fn+A/Fn+Q] -> AI:run -> ai_run_action()
+     -> AI:ok / AI:err -> IDLE
+     -> busy trigger ignored while AI:run
 ```
 
-- Fn+T and Fn+C both request the PC clipboard with CDC `CLIP`.
-- A second Fn+T/Fn+C trigger while translation is busy is ignored.
-- Fn+T/Fn+C callbacks only update translation state and request CDC work; the
-  CDC task sends `CLIP`, and the display task renders OLED status.
+- Fn+T/Fn+C/Fn+A/Fn+Q request the PC clipboard with CDC `CLIP`.
+- A second AI shortcut trigger while AI is busy is ignored.
+- AI shortcut callbacks only update AI busy state and request CDC work; the CDC
+  task sends `CLIP`, and the display task renders OLED status.
+- Fn+T uses `AI_ACTION_TRANSLATE`, Fn+C uses `AI_ACTION_EXPLAIN_CODE`, Fn+A uses
+  `AI_ACTION_SUMMARIZE_TEXT`, and Fn+Q uses `AI_ACTION_CHAT`.
+- Future AI shortcuts should call `cdc_app_send_clip_action(ctx, <action>)`
+  from the same non-blocking Fn/action dispatch path, without reusing the
+  VibeCoding prompt slots.
 - OLED translation status uses short strings on line 0: `AI:run`, `AI:ok`,
   `AI:err`, `CB:emp`, `PC:Off`.
 - Translation mode must not capture or block unrelated HID output.
 
-### 新 Context 队列
+### 鏂?Context 闃熷垪
 
 ```c
 ctx->qhAiTranslate;       // ai_request_t {text[512], caller}

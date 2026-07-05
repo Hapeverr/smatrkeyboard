@@ -46,8 +46,9 @@ int cdc_read_bytes(uint8_t *buf, int max_len);
 /**
  * @brief 通过 CDC 发送字符串（null-terminated）
  *
- * 内部调 tud_cdc_write() + tud_cdc_write_flush()。
- * 会检查 tud_cdc_connected() 状态——未连接时静默丢弃。
+ * 内部循环调用 tud_cdc_write() + tud_cdc_write_flush()，直到整串写完
+ * 或达到短超时。会检查 tud_cdc_connected() 状态——未连接时静默丢弃。
+ * 多 task 同时写 CDC 时由 device 层序列化，避免协议行字节交错。
  *
  * @param str null-terminated 字符串（不含换行可，调用方可自行拼接 \n）
  */
