@@ -1220,3 +1220,36 @@ Diagnosed MPU6050 address bring-up as board-side hardware failure, added gated I
 ### Next Steps
 
 - None - task complete
+
+
+## Session 33: SmartKB AI shortcuts and WebUI final polish
+
+**Date**: 2026-07-05
+**Task**: SmartKB AI shortcuts and WebUI final polish
+**Branch**: `webui-final-polish`
+
+### Summary
+
+Implemented board-side AI actions including chat, summarize, translate, and explain-code shortcuts; updated WebUI shortcut maps, heatmap, pose controls, and WiFi flow; fixed WiFi config reboot debounce and robust CDC/AI result streaming.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e1d320c` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

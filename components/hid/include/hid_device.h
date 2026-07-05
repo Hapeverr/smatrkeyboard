@@ -62,7 +62,7 @@ void hid_usb_task(void);
  *                  未使用的槽位必须填 0x00。
  *                  想"松开所有键"：modifier=0, keycode 全填 0x00。
  */
-void hid_keyboard_report(uint8_t modifier, const uint8_t keycode[6]);
+
 
 #ifdef __cplusplus
 }
