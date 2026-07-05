@@ -1,0 +1,17 @@
+{
+  "idf.currentSetup": "<YOUR_ESP_IDF_PATH>",
+  "idf.openOcdConfigs": [
+    "board/esp32s3-builtin.cfg"
+  ],
+  "idf.customExtraVars": {
+    "IDF_TARGET": "esp32s3"
+  },
+  "clangd.path": "<YOUR_CLANGD_PATH>",
+  "clangd.arguments": [
+    "--background-index",
+    "--query-driver=**",
+    "--compile-commands-dir=<YOUR_PROJECT_PATH>/build"
+  ],
+  "idf.flashType": "UART",
+  "idf.portWin": "<YOUR_COM_PORT>"
+}

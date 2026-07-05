@@ -132,8 +132,8 @@ extern "C" {
  * WiFi Station Configuration (placeholders)
  * ------------------------------------------------------------------------ */
 
-#define WIFI_SSID      "YOUR_WIFI_SSID"        /* TODO: configure */
-#define WIFI_PASSWORD  "YOUR_WIFI_PASSWORD"    /* TODO: configure */
+#define WIFI_SSID      "YOUR_WIFI_SSID"      /* 通过 WebUI/WiFi CFG 配置，或首次启动时写入 NVS */
+#define WIFI_PASSWORD  "YOUR_WIFI_PASSWORD"  /* 不要在此提交真实密码！运行时优先读 NVS */
 #define WIFI_MAX_RETRY 5                  /* STA reconnect attempts */
 
 /* ------------------------------------------------------------------------
