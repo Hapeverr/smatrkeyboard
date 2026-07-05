@@ -8,6 +8,7 @@
 #include "rgb_app.h"
 #include "cfg_app.h"
 #include "fn_actions.h"
+#include "pose_app.h"
 #include "translate_app.h"
 #include "esp_system.h"
 #include <stdbool.h>
@@ -23,6 +24,7 @@ static const char *TAG = "cdc";
 
 static volatile bool s_clip_pending;
 static volatile bool s_clip_send_requested;
+static ai_action_t s_pending_ai_action = AI_ACTION_TRANSLATE;
 static uint8_t s_line_buf[CDC_LINE_BUF_SIZE];
 static uint8_t s_byte_buf[64];
 
@@ -87,31 +89,37 @@ static bool process_clip_response(stSchedCtxTdf *ctx, const char *line)
         ESP_LOGI(TAG, "CLIP OK: \"%.40s...\"", text);
 
         ai_request_t req = {0};
+        req.action = s_pending_ai_action;
         strncpy(req.text, text, sizeof(req.text) - 1);
         req.caller = NULL;
         if (ctx->qhAiTranslate != NULL) {
             if (xQueueSend(ctx->qhAiTranslate, &req, 0) != pdPASS) {
                 ESP_LOGW(TAG, "AI translate queue full");
                 translate_on_clip_error();
+                s_pending_ai_action = AI_ACTION_TRANSLATE;
                 return true;
             }
         } else {
             ESP_LOGW(TAG, "AI translate queue unavailable");
             translate_on_clip_error();
+            s_pending_ai_action = AI_ACTION_TRANSLATE;
             return true;
         }
+        s_pending_ai_action = AI_ACTION_TRANSLATE;
         return true;
     }
 
     if (strcmp(line, "EMPTY") == 0) {
         ESP_LOGI(TAG, "CLIP EMPTY");
         translate_on_clip_empty();
+        s_pending_ai_action = AI_ACTION_TRANSLATE;
         return true;
     }
 
     if (strncmp(line, "ERR:", 4) == 0) {
         ESP_LOGW(TAG, "CLIP ERR: %s", line + 4);
         translate_on_clip_error();
+        s_pending_ai_action = AI_ACTION_TRANSLATE;
         return true;
     }
 
@@ -161,6 +169,38 @@ static void route_rgb_command(stSchedCtxTdf *ctx, const char *payload)
     }
 
     ESP_LOGW(TAG, "unparseable RGB payload: %s", payload);
+}
+
+static void route_pose_command(const char *payload)
+{
+    if (payload == NULL) {
+        cdc_write_string("ERR:pose:empty\n");
+        return;
+    }
+
+    if (strcmp(payload, "on") == 0 || strcmp(payload, "enable") == 0 ||
+        strcmp(payload, "1") == 0) {
+        pose_app_set_warning_enabled(true);
+        cdc_write_string("STATE:POSE:on\n");
+        return;
+    }
+
+    if (strcmp(payload, "off") == 0 || strcmp(payload, "disable") == 0 ||
+        strcmp(payload, "0") == 0) {
+        pose_app_set_warning_enabled(false);
+        cdc_write_string("STATE:POSE:off\n");
+        return;
+    }
+
+    if (strcmp(payload, "status") == 0) {
+        cdc_write_string(pose_app_is_warning_enabled() ?
+                         "STATE:POSE:on\n" :
+                         "STATE:POSE:off\n");
+        return;
+    }
+
+    cdc_write_string("ERR:pose:unknown\n");
+    ESP_LOGW(TAG, "unknown POSE payload: %s", payload);
 }
 
 static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
@@ -217,9 +257,18 @@ static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
 
 void cdc_app_send_clip(stSchedCtxTdf *ctx)
 {
+    cdc_app_send_clip_action(ctx, AI_ACTION_TRANSLATE);
+}
+
+void cdc_app_send_clip_action(stSchedCtxTdf *ctx, ai_action_t action)
+{
     (void)ctx;
+    if (action < AI_ACTION_TRANSLATE || action > AI_ACTION_CHAT) {
+        action = AI_ACTION_TRANSLATE;
+    }
+    s_pending_ai_action = action;
     s_clip_send_requested = true;
-    ESP_LOGI(TAG, "CLIP send requested");
+    ESP_LOGI(TAG, "CLIP send requested for AI action %d", (int)action);
 }
 
 void cdc_app_send_prompt(stSchedCtxTdf *ctx, uint8_t slot)
@@ -307,6 +356,8 @@ void task_cdc(void *pvParameters)
                     (void)process_clip_response(ctx, line);
                 } else if (strncmp(line, "RGB:", 4) == 0) {
                     route_rgb_command(ctx, line + 4);
+                } else if (strncmp(line, "POSE:", 5) == 0) {
+                    route_pose_command(line + 5);
                 } else if (strncmp(line, "CFG:", 4) == 0) {
                     route_cfg_command(ctx, line + 4);
                 } else if (strcmp(line, "REBOOT") == 0) {

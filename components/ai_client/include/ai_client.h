@@ -60,6 +60,26 @@ int ai_translate(const char *text, const char *from_lang, const char *to_lang,
                  char *result, int result_max_len);
 
 /**
+ * @brief Run a board-side AI action on selected clipboard text.
+ *
+ * The ESP32 owns prompt construction and cloud invocation. The PC App only
+ * supplies clipboard text and receives the result back over CDC.
+ *
+ * @param text            selected clipboard text, null-terminated UTF-8
+ * @param action          AI action to run
+ * @param from_lang       source language for translate, may be NULL otherwise
+ * @param to_lang         target language for translate, may be NULL otherwise
+ * @param[out] result     result buffer allocated by caller
+ * @param result_max_len  result buffer capacity including '\0'
+ * @return 0 on success, negative AI_ERR_* on failure
+ */
+int ai_run_action(const char *text, ai_action_t action,
+                  const char *from_lang, const char *to_lang,
+                  char *result, int result_max_len);
+
+void chat_history_clear(void);
+
+/**
  * @brief 检测输入文本的主要语言
  *
  * 统计中文字符（Unicode CJK 范围 0x4E00–0x9FFF / 0x3400–0x4DBF）占比：
