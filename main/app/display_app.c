@@ -1,6 +1,7 @@
 #include "display_app.h"
 #include "keymap.h"
 #include "translate_app.h"
+#include "oled_ui.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -8,6 +9,9 @@
 static const char *TAG = "display";
 
 #define DISPLAY_REFRESH_MS 200U
+
+/* 阶段1：1=屏幕交给 astra（画测试帧验证桥），0=保留原字符显示逻辑 */
+#define DISPLAY_USE_ASTRA 1
 
 static uint16_t display_wpm(uint16_t wpm)
 {
@@ -71,6 +75,15 @@ void task_display(void *pvParameters)
     stSchedCtxTdf *ctx = (stSchedCtxTdf *)pvParameters;
     ESP_LOGI(TAG, "task running");
 
+#if DISPLAY_USE_ASTRA
+    /* 阶段1：astra 桥验证 —— 初始化 u8g2/HAL 后循环画测试帧刷屏。
+       DISPLAY_USE_ASTRA 设为 0 可一键切回下方原字符显示逻辑。 */
+    oled_ui_init(ctx);
+    while (1) {
+        oled_ui_tick();
+        vTaskDelay(pdMS_TO_TICKS(10));   /* 400kHz 下满屏刷新约 23ms，动画流畅 */
+    }
+#else
     display_msg_t wifi_msg = {0};
     bool wifi_valid = false;
     const char *last_key = "--";
@@ -124,4 +137,5 @@ void task_display(void *pvParameters)
 
         vTaskDelay(pdMS_TO_TICKS(DISPLAY_REFRESH_MS));
     }
+#endif
 }

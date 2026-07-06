@@ -28,6 +28,8 @@
 
 #include "pose_app.h"
 #include "buzzer_app.h"
+#include "nvs_flash.h"
+#include "nvs.h"
 
 #include <math.h>    /* atan2f, sqrtf */
 
@@ -36,17 +38,65 @@ static const char *TAG = "pose";
 /* 弧度转度数：180 / π ≈ 57.2957795 */
 #define POSE_RAD_TO_DEG  57.2957795f
 
-static volatile bool s_warning_enabled = true;
+#define POSE_NVS_KEY_EN   "pose_en"
+#define POSE_NVS_KEY_DEG  "pose_deg"
+
+static volatile bool  s_warning_enabled = true;
+static volatile float s_warning_deg     = POSE_WARNING_DEG;
+
+static void pose_state_save(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_PARTITION_NAME, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    nvs_set_u8(h, POSE_NVS_KEY_EN, s_warning_enabled ? 1 : 0);
+    nvs_set_i32(h, POSE_NVS_KEY_DEG, (int32_t)s_warning_deg);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static void pose_state_load(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_PARTITION_NAME, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    uint8_t en;
+    int32_t deg;
+    if (nvs_get_u8(h, POSE_NVS_KEY_EN, &en) == ESP_OK) {
+        s_warning_enabled = (en != 0);
+    }
+    if (nvs_get_i32(h, POSE_NVS_KEY_DEG, &deg) == ESP_OK && deg >= 5 && deg <= 60) {
+        s_warning_deg = (float)deg;
+    }
+    nvs_close(h);
+}
 
 void pose_app_set_warning_enabled(bool enabled)
 {
     s_warning_enabled = enabled;
+    pose_state_save();
     ESP_LOGI(TAG, "pose warning %s", enabled ? "enabled" : "disabled");
 }
 
 bool pose_app_is_warning_enabled(void)
 {
     return s_warning_enabled;
+}
+
+void pose_app_set_warning_deg(float deg)
+{
+    if (deg < 5.0f)  deg = 5.0f;
+    if (deg > 60.0f) deg = 60.0f;
+    s_warning_deg = deg;
+    pose_state_save();
+    ESP_LOGI(TAG, "pose warning threshold = %.0f deg", (double)deg);
+}
+
+float pose_app_get_warning_deg(void)
+{
+    return s_warning_deg;
 }
 
 static uint16_t pose_cooldown_ticks(void)
@@ -67,7 +117,7 @@ static bool pose_is_abnormal(const pose_data_t *pose)
         return false;
     }
 
-    return pose->tilt > POSE_WARNING_DEG;
+    return pose->tilt > s_warning_deg;
 }
 
 /**
@@ -122,6 +172,8 @@ void task_pose(void *pvParameters)
     uint8_t read_fail_log_divider = 0;
     uint8_t abnormal_streak = 0;
     uint16_t buzzer_cooldown = 0;
+
+    pose_state_load();
 
     ESP_LOGI(TAG, "task running (accel sign x=%d y=%d z=%d)",
              POSE_ACCEL_X_SIGN, POSE_ACCEL_Y_SIGN, POSE_ACCEL_Z_SIGN);

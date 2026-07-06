@@ -74,7 +74,7 @@ extern "C" {
 
 #define I2C0_SCL_PIN      GPIO_NUM_9
 #define I2C0_SDA_PIN      GPIO_NUM_8
-#define I2C0_CLK_SPEED    100000       /* Hz — 100 kHz standard mode */
+#define I2C0_CLK_SPEED    400000       /* Hz — 400 kHz fast mode（OLED 动画流畅，MPU6050 兼容） */
 #define I2C0_PORT         0           /* i2c_port_num_t: I2C_NUM_0 */
 #define I2C0_TIMEOUT_MS   100
 

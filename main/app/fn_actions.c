@@ -14,6 +14,7 @@
 #include "rgb_app.h"
 #include "cdc_app.h"
 #include "translate_app.h"
+#include "oled_ui.h"
 #include "nvs_flash.h"
 #include "nvs.h"
 
@@ -185,6 +186,46 @@ void fn_actions_rgb_set_brightness(stSchedCtxTdf *ctx, uint8_t level)
     apply_rgb_state(ctx);
 }
 
+/* ---- OLED 菜单 RGB 页接口（复用共享状态，apply_rgb_state 自动存 NVS）---- */
+
+void fn_actions_rgb_cycle_color(stSchedCtxTdf *ctx)
+{
+    s_color_idx = (s_color_idx + 1) % 8;
+    apply_rgb_state(ctx);
+}
+
+void fn_actions_rgb_cycle_effect(stSchedCtxTdf *ctx)
+{
+    s_effect_idx = (s_effect_idx + 1) % 4;
+    apply_rgb_state(ctx);
+}
+
+void fn_actions_rgb_bright_up(stSchedCtxTdf *ctx)
+{
+    if (s_brightness_idx < 9) {
+        s_brightness_idx++;
+    }
+    apply_rgb_state(ctx);
+}
+
+void fn_actions_rgb_bright_down(stSchedCtxTdf *ctx)
+{
+    if (s_brightness_idx > 0) {
+        s_brightness_idx--;
+    }
+    apply_rgb_state(ctx);
+}
+
+void fn_actions_rgb_bright_cycle(stSchedCtxTdf *ctx)
+{
+    s_brightness_idx = (s_brightness_idx + 1) % 10;
+    apply_rgb_state(ctx);
+}
+
+uint8_t fn_actions_rgb_get_color_idx(void)  { return s_color_idx; }
+uint8_t fn_actions_rgb_get_bright_idx(void) { return s_brightness_idx; }
+uint8_t fn_actions_rgb_get_effect_idx(void) { return s_effect_idx; }
+
 /* ========================================================================
  * Fn 动作回调函数（每个函数 = 一个 Fn 本地动作）
  * ======================================================================== */
@@ -301,6 +342,32 @@ static void fn_action_summarize_text(stSchedCtxTdf *ctx)
     ESP_LOGI(TAG, "Fn+A: summarize text triggered");
 }
 
+/* ---- OLED 菜单导航（投递按键给 astra launcher，均 KC_NO 不发 HID）---- */
+
+static void fn_action_menu_up(stSchedCtxTdf *ctx)
+{
+    (void)ctx;
+    oled_ui_key(OLED_UI_KEY_UP);
+}
+
+static void fn_action_menu_down(stSchedCtxTdf *ctx)
+{
+    (void)ctx;
+    oled_ui_key(OLED_UI_KEY_DOWN);
+}
+
+static void fn_action_menu_enter(stSchedCtxTdf *ctx)
+{
+    (void)ctx;
+    oled_ui_key(OLED_UI_KEY_ENTER);
+}
+
+static void fn_action_menu_back(stSchedCtxTdf *ctx)
+{
+    (void)ctx;
+    oled_ui_key(OLED_UI_KEY_BACK);
+}
+
 /* ========================================================================
  * Fn 绑定表 —— 新增动作只需在这里加一行
  *
@@ -312,9 +379,14 @@ static void fn_action_summarize_text(stSchedCtxTdf *ctx)
 const fn_binding_t fn_bindings[] = {
     /* 方向键区 HID 键 */
     {5, 14, {KC_HOME,     0}, NULL},
-    {5, 15, {KC_PAGEDOWN, 0}, NULL},
     {5, 16, {KC_END,      0}, NULL},
     {4, 14, {KC_PAGEUP,   0}, NULL},
+
+    /* OLED 菜单导航（Fn+M/↑/↓/Enter，KC_NO 不发 HID）*/
+    {4, 7,  {KC_NO, 0}, fn_action_menu_back},   /* Fn+M     返回上级 */
+    {4, 15, {KC_NO, 0}, fn_action_menu_up},     /* Fn+↑     上移 */
+    {5, 15, {KC_NO, 0}, fn_action_menu_down},   /* Fn+↓     下移 */
+    {3, 12, {KC_NO, 0}, fn_action_menu_enter},  /* Fn+Enter 进入 */
 
     /* 数字行：RGB 固定动作 */
     {1, 1,  {KC_NO, 0}, fn_action_rgb_off},

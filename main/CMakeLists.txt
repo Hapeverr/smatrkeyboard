@@ -14,6 +14,8 @@ idf_component_register(
                 "app/ai_app.c"
                 "app/translate_app.c"
                 "app/fn_actions.c"
+                "app/oled_ui.cpp"
+                "app/oled_ui_pages.cpp"
     INCLUDE_DIRS "."
                 "app"
     REQUIRES
@@ -32,4 +34,8 @@ idf_component_register(
         nvs_flash
         esp_netif
         esp_event
+        astra
+        u8g2
+        esp_timer
+        lwip
 )

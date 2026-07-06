@@ -72,6 +72,16 @@ void fn_actions_rgb_set_effect(stSchedCtxTdf *ctx, rgb_effect_t effect);
  */
 void fn_actions_rgb_set_brightness(stSchedCtxTdf *ctx, uint8_t level);
 
+/* ---- OLED 菜单 RGB 页：循环调节 + 读取当前值（apply 自动存 NVS）---- */
+void fn_actions_rgb_cycle_color(stSchedCtxTdf *ctx);
+void fn_actions_rgb_cycle_effect(stSchedCtxTdf *ctx);
+void fn_actions_rgb_bright_up(stSchedCtxTdf *ctx);
+void fn_actions_rgb_bright_down(stSchedCtxTdf *ctx);
+void fn_actions_rgb_bright_cycle(stSchedCtxTdf *ctx);
+uint8_t fn_actions_rgb_get_color_idx(void);
+uint8_t fn_actions_rgb_get_bright_idx(void);
+uint8_t fn_actions_rgb_get_effect_idx(void);
+
 #ifdef __cplusplus
 }
 #endif

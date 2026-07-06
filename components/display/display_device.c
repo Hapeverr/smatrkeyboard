@@ -100,6 +100,34 @@ void display_init(void)
              DISPLAY_HW_WIDTH, DISPLAY_HW_HEIGHT);
 }
 
+esp_err_t display_flush_full(const uint8_t *buffer)
+{
+    esp_err_t ret = display_require_panel();
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    if (buffer == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    /* astra/u8g2 混合方案入口：整屏 128x64 page-major buffer 一次刷出。
+       u8g2（R1 竖屏）的 full buffer 与 SSD1309 GDDRAM 同为 page-major，
+       可直接整块推送，无需逐字符旋转。 */
+    return esp_lcd_panel_draw_bitmap(s_oled_panel, 0, 0,
+                                     DISPLAY_HW_WIDTH, DISPLAY_HW_HEIGHT,
+                                     buffer);
+}
+
+esp_err_t display_set_mirror(bool mirror_x, bool mirror_y)
+{
+    esp_err_t ret = display_require_panel();
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    /* astra 用 u8g2 自身的旋转定向，需要 panel 不再叠加镜像，否则文字会被翻转。 */
+    return esp_lcd_panel_mirror(s_oled_panel, mirror_x, mirror_y);
+}
+
 esp_err_t display_draw_char(uint8_t x, uint8_t y, char ch)
 {
     esp_err_t ret = display_require_panel();
