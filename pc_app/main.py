@@ -21,16 +21,11 @@ import logging
 import threading
 import ctypes
 from pathlib import Path
+from urllib.parse import urlsplit
 
-# Log to file for debugging (pythonw has no console)
-LOG_FILE = Path(__file__).parent / "smartkb.log"
 CONFIG_DIR = Path(os.getenv("APPDATA", Path(__file__).parent)) / "SmartKB"
 CONFIG_FILE = CONFIG_DIR / "smartkb_config.json"
-logging.basicConfig(
-    filename=str(LOG_FILE),
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s"
-)
+LOG_FILE = CONFIG_DIR / "smartkb.log"
 logger = logging.getLogger("smartkb")
 
 import serial
@@ -119,11 +114,17 @@ def normalize_endpoint(value: str) -> str:
     while endpoint.startswith(":"):
         endpoint = endpoint[1:].strip()
     endpoint = endpoint.replace("https://:", "https://", 1)
-    endpoint = endpoint.replace("http://:", "http://", 1)
     endpoint = endpoint.rstrip("/")
-    is_deepseek = endpoint.startswith("https://api.deepseek.com") or endpoint.startswith("http://api.deepseek.com")
-    if is_deepseek and "/chat/completions" not in endpoint:
-        endpoint = "https://api.deepseek.com/v1/chat/completions"
+    if any(char.isspace() or ord(char) < 32 for char in endpoint):
+        return ""
+    try:
+        url = urlsplit(endpoint)
+        if url.scheme != "https" or not url.hostname or url.username is not None:
+            return ""
+    except ValueError:
+        return ""
+    if url.netloc.lower() == "api.deepseek.com" and "/chat/completions" not in url.path:
+        return "https://api.deepseek.com/v1/chat/completions"
     return endpoint
 
 
@@ -730,8 +731,8 @@ def create_app() -> FastAPI:
                 _persist_state()
             elif cfg_type == "endpoint":
                 value = normalize_endpoint(value)
-                if not (value.startswith("https://") or value.startswith("http://")):
-                    return JSONResponse({"ok": False, "error": "invalid endpoint"}, 400)
+                if not value:
+                    return JSONResponse({"ok": False, "error": "endpoint must use HTTPS"}, 400)
                 send_to_esp32(f"CFG:endpoint:{value}")
                 g_ai_state["endpoint_configured"] = bool(value)
                 g_ai_state["endpoint_preview"] = value[:50] if value else ""
@@ -852,6 +853,13 @@ def setup_tray():
 # ═══════════════════════════════════════════════════════════
 
 def main():
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        filename=str(LOG_FILE),
+        encoding="utf-8",
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+    )
     logger.info("=" * 40)
     logger.info("SmartKB PC App starting...")
     logger.info(f"Web panel: http://127.0.0.1:{WEB_PORT}")

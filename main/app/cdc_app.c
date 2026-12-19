@@ -86,7 +86,6 @@ static bool process_clip_response(stSchedCtxTdf *ctx, const char *line)
 {
     if (strncmp(line, "OK:", 3) == 0) {
         const char *text = line + 3;
-        ESP_LOGI(TAG, "CLIP OK: \"%.40s...\"", text);
 
         ai_request_t req = {0};
         req.action = s_pending_ai_action;
@@ -117,7 +116,7 @@ static bool process_clip_response(stSchedCtxTdf *ctx, const char *line)
     }
 
     if (strncmp(line, "ERR:", 4) == 0) {
-        ESP_LOGW(TAG, "CLIP ERR: %s", line + 4);
+        ESP_LOGW(TAG, "Clipboard read failed");
         translate_on_clip_error();
         s_pending_ai_action = AI_ACTION_TRANSLATE;
         return true;
@@ -227,6 +226,10 @@ static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
         }
         strncpy(cfg_cmd.nvs_key, "api_endpoint", sizeof(cfg_cmd.nvs_key) - 1);
         strncpy(cfg_cmd.nvs_value, value, sizeof(cfg_cmd.nvs_value) - 1);
+        if (strncmp(cfg_cmd.nvs_value, "https://", 8) != 0 || cfg_cmd.nvs_value[8] == '\0') {
+            cdc_write_string("CFG:err:https_required\n");
+            return;
+        }
         normalize_endpoint_value(cfg_cmd.nvs_value, sizeof(cfg_cmd.nvs_value));
     } else if (strncmp(payload, "wifi:ssid:", 10) == 0) {
         const char *value = payload + 10;
@@ -246,7 +249,7 @@ static void route_cfg_command(stSchedCtxTdf *ctx, const char *payload)
         strncpy(cfg_cmd.nvs_value, value, sizeof(cfg_cmd.nvs_value) - 1);
     } else {
         cdc_write_string("CFG:err:unknown_field\n");
-        ESP_LOGW(TAG, "unknown CFG field: %s", payload);
+        ESP_LOGW(TAG, "Unknown CFG field");
         return;
     }
 
@@ -333,8 +336,6 @@ void task_cdc(void *pvParameters)
                 }
 
                 const char *line = (const char *)s_line_buf;
-                ESP_LOGI(TAG, "rx: %s", line);
-
                 if (s_clip_pending &&
                     (strncmp(line, "OK:", 3) == 0 ||
                      strncmp(line, "EMPTY", 5) == 0 ||
@@ -373,7 +374,7 @@ void task_cdc(void *pvParameters)
                     snprintf(err_response, sizeof(err_response),
                              "ERR:unknown:%s\n", short_cmd);
                     cdc_write_string(err_response);
-                    ESP_LOGW(TAG, "unknown command: %s", line);
+                    ESP_LOGW(TAG, "Unknown CDC command");
                 }
             } else {
                 if (line_pos < (CDC_LINE_BUF_SIZE - 1)) {

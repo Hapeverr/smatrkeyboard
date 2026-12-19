@@ -167,8 +167,7 @@ static void handle_ai_request(stSchedCtxTdf *ctx, const ai_request_t *req)
             : "zh";
     }
 
-    ESP_LOGI(TAG, "AI request action=%s text=\"%.40s...\"",
-             ai_action_log_name(action), req->text);
+    ESP_LOGI(TAG, "AI request action=%s", ai_action_log_name(action));
 
     char *result = (char *)malloc(AI_RESULT_BUF_SIZE);
     if (result == NULL) {
@@ -183,7 +182,7 @@ static void handle_ai_request(stSchedCtxTdf *ctx, const ai_request_t *req)
                             result, AI_RESULT_BUF_SIZE);
 
     if (ret == 0) {
-        ESP_LOGI(TAG, "AI action ok: \"%.40s...\"", result);
+        ESP_LOGI(TAG, "AI action completed");
         cdc_send_ai_ok(result);
     } else {
         ESP_LOGW(TAG, "AI action failed: err=%d (%s)",

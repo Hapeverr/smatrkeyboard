@@ -7,12 +7,13 @@ echo   SmartKB PC App - PyInstaller build
 echo ========================================
 echo.
 
-python -m pip install -r requirements.txt
+set "PYTHON_EXE=python"
+if exist "%~dp0.venv\Scripts\python.exe" set "PYTHON_EXE=%~dp0.venv\Scripts\python.exe"
+
+"%PYTHON_EXE%" -m pip install -r requirements.txt
 if errorlevel 1 goto failed
 
-rmdir /s /q build dist 2>nul
-
-python -m PyInstaller --clean --onefile --windowed ^
+"%PYTHON_EXE%" -m PyInstaller --clean --onefile --windowed ^
     --name "SmartKB" ^
     --icon "static\webui-icon.ico" ^
     --add-data "static;static" ^
@@ -46,7 +47,7 @@ echo.
 echo ========================================
 echo   Build complete: dist\SmartKB.exe
 echo ========================================
-goto end
+exit /b 0
 
 :failed
 echo.
@@ -54,5 +55,4 @@ echo ========================================
 echo   Build failed
 echo ========================================
 
-:end
-pause
+exit /b 1

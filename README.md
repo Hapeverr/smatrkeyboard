@@ -28,35 +28,40 @@
 
 ---
 
-## 💻 环境搭建（第一次必读）
+## 固件编译与烧录
 
-### 1. 安装 ESP-IDF
-
-- 版本要求：**v5.5.x**（Windows / Linux / macOS 均可）
-- 推荐用 VS Code + ESP-IDF 插件，或者命令行直接搞
-
-### 2. 克隆仓库
+在已激活的 ESP-IDF 终端中运行以下命令。使用 **ESP-IDF v5.5.4** 可复用仓库里的依赖锁文件。
 
 ```bash
 git clone https://github.com/Hapeverr/smatrkeyboard.git
 cd smatrkeyboard
-```
-
-### 3. 编译
-
-```bash
 idf.py build
 ```
 
-第一次编译会下载依赖组件（tinyusb、led_strip、ssd1309），等几分钟就好。之后增量编译很快。
+工程默认选择 **ESP32-S3** 和 **1500 KiB 应用分区**。首次构建需要联网下载 `dependencies.lock` 锁定的组件。如果旧检出已生成了不同的芯片目标或分区配置，请保留所需的自定义设置，再用新检出重新编译。
 
-### 4. 烧录
+连接开发板后烧录。把 `COM3` 换成开发板对应的烧录串口，Linux 上通常是 `/dev/ttyUSB0` 或 `/dev/ttyACM0`。
 
 ```bash
 idf.py -p COM3 flash monitor
 ```
 
-把 `COM3` 换成你电脑上 ESP32-S3 的串口号。`monitor` 会同时打开串口日志，`Ctrl+]` 退出。
+按 `Ctrl+]` 退出监视器。Windows 上位机通过开发板的原生 USB 口使用 USB CDC 和 HID。开发板同时带 USB 转串口时，两个接口可能对应不同的 COM 端口。
+
+## Windows 上位机
+
+在安装好 Python 3.12 的 Windows 终端中执行以下命令。
+
+```powershell
+cd pc_app
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
+```
+
+也可以双击 `pc_app/SmartKB.bat` 启动。托盘图标的「打开设置」会打开 [本地控制面板](http://127.0.0.1:8520)。执行 `pc_app\build.bat` 可以生成 `pc_app\dist\SmartKB.exe`。
+
+在控制面板里配置自己的 Wi‑Fi 和 AI 服务。AI 接口需要使用 HTTPS 的完整地址并直接返回结果。触发剪贴板翻译或 AI 操作时，键盘会把提交的文本发送给配置的服务。桌面配置和应用日志位于 `%APPDATA%\SmartKB`。
 
 ---
 
@@ -88,13 +93,9 @@ smatrkeyboard/
 │   ├── rgb/                    # WS2812B RMT 驱动
 │   ├── stats/                  # WPM 统计 + NVS 读写
 │   └── scheduler/              # FreeRTOS task/queue 统一管理
-└── managed_components/         # ESP-IDF 托管依赖（已提交，不需要额外下载）
+└── managed_components/         # ESP-IDF 托管依赖（构建时按锁文件下载）
 ```
 
 **分层原则：**
 - `components/` = device 层 → 只管硬件初始化，**禁止**调 `xTaskCreate` / `vTaskDelay` / `xQueueSend`
 - `main/app/` = app 层 → FreeRTOS 任务函数，通过 `stSchedCtxTdf` 里的队列收发数据
-
----
-
-

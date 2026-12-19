@@ -48,4 +48,6 @@ Questions to answer:
 
 <!-- Sensitive data, PII, secrets -->
 
-(To be filled by the team)
+Log operation names, status codes and configuration field names. Keep Wi-Fi
+credentials, API keys, clipboard text, and AI responses out of firmware and
+desktop logs. Avoid logging raw USB CDC frames because they can carry these values.

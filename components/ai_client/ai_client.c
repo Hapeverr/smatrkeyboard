@@ -337,6 +337,7 @@ static int do_translate_request(const char *api_key, const char *endpoint,
         .user_data = &response_body,
         .buffer_size = 1024,
         .crt_bundle_attach = esp_crt_bundle_attach,
+        .disable_auto_redirect = true,
     };
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (client == NULL) {
@@ -440,8 +441,6 @@ int ai_run_action(const char *text, ai_action_t action,
         return AI_ERR_NVS_NOT_CONFIG;
     }
     normalize_api_key(api_key, sizeof(api_key));
-    ESP_LOGI(TAG, "api key len=%u, has_sk_prefix=%d",
-             (unsigned)strlen(api_key), strncmp(api_key, "sk-", 3) == 0);
     if (api_key[0] == '\0') {
         return AI_ERR_NVS_NOT_CONFIG;
     }
@@ -452,13 +451,10 @@ int ai_run_action(const char *text, ai_action_t action,
         endpoint[sizeof(endpoint) - 1] = '\0';
     }
     normalize_endpoint(endpoint, sizeof(endpoint));
-    if (strncmp(endpoint, "http://", 7) != 0 &&
-        strncmp(endpoint, "https://", 8) != 0) {
-        ESP_LOGW(TAG, "invalid endpoint in NVS, using default");
-        strncpy(endpoint, DEFAULT_ENDPOINT, sizeof(endpoint) - 1);
-        endpoint[sizeof(endpoint) - 1] = '\0';
+    if (strncmp(endpoint, "https://", 8) != 0 || endpoint[8] == '\0') {
+        ESP_LOGW(TAG, "AI endpoint must use HTTPS");
+        return AI_ERR_NVS_NOT_CONFIG;
     }
-    ESP_LOGI(TAG, "endpoint: %s", endpoint);
 
     /* 构造 body */
     char *post_data = (char *)malloc(MAX_POST_DATA_LEN);
@@ -470,8 +466,6 @@ int ai_run_action(const char *text, ai_action_t action,
         free(post_data);
         return AI_ERR_REQUEST_FAILED;
     }
-
-    ESP_LOGI(TAG, "AI action %s: \"%.30s...\"", ai_action_name(action), text);
 
     /* 首次请求 */
     int ret = do_translate_request(api_key, endpoint, post_data,

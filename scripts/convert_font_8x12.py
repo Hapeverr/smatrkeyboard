@@ -1,6 +1,7 @@
 """Convert 16x24 font (from fonts.h) to 8x12 by OR-ing each 2x2 pixel block."""
+import argparse
 import re
-import sys
+from pathlib import Path
 
 def strip_c_comments(text):
     """Remove C-style comments (// and /* */) so commented-out hex values don't leak."""
@@ -27,8 +28,7 @@ def parse_font_16x24(filepath):
     if len(values) >= 2280:
         values = values[:2280]
     else:
-        print(f"Error: expected at least 2280 hex values, found {len(values)}")
-        sys.exit(1)
+        raise ValueError(f"expected at least 2280 hex values, found {len(values)}")
 
     glyphs = []
     for g in range(95):
@@ -134,36 +134,24 @@ extern const uint8_t
 
 
 def main():
-    if len(sys.argv) < 2:
-        # Default: use the original fonts.h
-        src = r'D:\keil5project\STM32_Test\STM32_Xifeng\STM32_Xifeng\APP\fonts.h'
-    else:
-        src = sys.argv[1]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path, help="C header or source with the 16x24 font")
+    args = parser.parse_args()
+    if not args.source.is_file():
+        parser.error(f"font source does not exist: {args.source}")
 
-    print(f"Parsing font from: {src}")
-    glyphs_16x24 = parse_font_16x24(src)
-    print(f"Parsed {len(glyphs_16x24)} glyphs")
-
-    glyphs_8x12 = [shrink_glyph_16x24_to_8x12(g) for g in glyphs_16x24]
-    print("Converted all glyphs to 8x12")
-
-    # Write .c file
-    out_dir = r'D:\a_colleage\smatrkeyboard\components\display'
-    c_content = generate_c_file(glyphs_8x12)
-    c_path = out_dir + r'\display_font_8x12.c'
-    with open(c_path, 'w', encoding='utf-8') as f:
-        f.write(c_content)
-    print(f"Written: {c_path}")
-
-    # Write .h file
-    h_content = generate_h_file()
-    h_path = out_dir + r'\include\display_font_8x12.h'
-    with open(h_path, 'w', encoding='utf-8') as f:
-        f.write(h_content)
-    print(f"Written: {h_path}")
-
-    print("Done!")
+    try:
+        glyphs = parse_font_16x24(args.source)
+    except ValueError as error:
+        parser.error(str(error))
+    glyphs_8x12 = [shrink_glyph_16x24_to_8x12(glyph) for glyph in glyphs]
+    out_dir = Path(__file__).resolve().parents[1] / "components" / "display"
+    c_path = out_dir / "display_font_8x12.c"
+    h_path = out_dir / "include" / "display_font_8x12.h"
+    c_path.write_text(generate_c_file(glyphs_8x12), encoding="utf-8")
+    h_path.write_text(generate_h_file(), encoding="utf-8")
+    print(f"Wrote {c_path} and {h_path}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

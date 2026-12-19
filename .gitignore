@@ -19,7 +19,6 @@ $RECYCLE.BIN/
 # ESP-IDF / build temp
 kconfgen_tmp*
 *.old
-dependencies.lock
 
 # Python
 *.egg-info/
@@ -49,5 +48,11 @@ pc_app/dist/
 pc_app/build/
 pc_app/*.spec
 
-# Claude session cache (local only)
-claude/
+# Local tool outputs, developer journals and environment files
+/claude/
+/.trellis/tasks/archive/
+/.trellis/workspace/
+/system-commandline-sentinel-files/
+.env
+.env.*
+!.env.example

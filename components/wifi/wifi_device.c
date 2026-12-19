@@ -137,7 +137,7 @@ void wifi_init(void)
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
     ESP_ERROR_CHECK(esp_wifi_start());
 
-    ESP_LOGI(TAG, "initialized (STA, ssid: \"%s\")", ssid);
+    ESP_LOGI(TAG, "Station mode initialized");
 }
 
 wifi_device_state_t wifi_get_state(void)

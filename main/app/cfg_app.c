@@ -70,7 +70,7 @@ static bool cfg_write_nvs_and_reply(const cfg_command_t *cmd)
     }
 
     nvs_close(handle);
-    ESP_LOGI(TAG, "CFG saved: %s = %s", cmd->nvs_key, cmd->nvs_value);
+    ESP_LOGI(TAG, "CFG saved: %s", cmd->nvs_key);
     cdc_write_string("CFG:ok\n");
 
     return cfg_key_requires_reboot(cmd->nvs_key);
